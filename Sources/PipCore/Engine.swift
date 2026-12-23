@@ -1,0 +1,60 @@
+import Foundation
+
+/// Turns the files on this Mac into one snapshot. Reads only, never writes, never uses the network.
+/// Not thread-safe: call it from one queue.
+public final class Engine {
+    public struct Places {
+        public var claude: String, codex: String, helper: String
+        public init(env: [String: String] = ProcessInfo.processInfo.environment, home: String = NSHomeDirectory()) {
+            claude = (env["CLAUDE_CONFIG_DIR"] ?? home + "/.claude") + "/projects"
+            codex = (env["CODEX_HOME"] ?? home + "/.codex") + "/sessions"
+            // For now Pip shares the notes AI Cockpit's helper already writes.
+            helper = env["COCKPIT_HOME"] ?? home + "/.ai-cockpit"
+        }
+        public var watched: [String] { [claude, codex, helper + "/events", helper + "/status"] }
+    }
+
+    private let claude: ClaudeLogs, codex: CodexLogs, tracker = Tracker(), events = Tail(), places: Places
+
+    public init(_ places: Places = Places()) {
+        self.places = places
+        claude = ClaudeLogs(folder: places.claude)
+        codex = CodexLogs(folder: places.codex)
+    }
+
+    public func collect(now: Millis = Date().timeIntervalSince1970 * 1000) -> Snapshot {
+        // Three weeks are enough for the week view and for learning how fast limits fill.
+        let since = Date(timeIntervalSince1970: (now - 22 * day) / 1000)
+        claude.scan(since: since)
+        codex.scan(since: since)
+        for f in logFiles(in: places.helper + "/events") { events.read(f.path, size: f.size) { if let e = parse($0) { tracker.apply(e) } } }
+        for (id, s) in claude.logs where s.stopped { tracker.interrupted(id, at: s.last) }
+
+        let known = tracker.known
+        var sessions = tracker.list(now: now).map { s in var s = s; s.place = claude.logs[s.id]?.place; return s }
+        sessions += claude.sessions(now: now).filter { !known.contains($0.id) } + codex.sessions(now: now)
+        for i in sessions.indices where sessions[i].provider == .claude { sessions[i].title = claude.title(sessions[i].id) }
+        let order: [Session.State: Int] = [.needs: 0, .working: 1, .finished: 2, .idle: 3]
+        sessions.sort { (order[$0.state]!, -$0.since, $0.id) < (order[$1.state]!, -$1.since, $1.id) }
+
+        let starts = (0...6).reversed().map { startOfDay(now, back: $0) }
+        var week = starts.map { DayTokens(start: $0, claude: 0, codex: 0) }, projects: [String: Double] = [:], active = Set<Provider>()
+        func add(_ u: Use) {
+            if u.t > now - day { active.insert(u.provider) }
+            guard let i = starts.lastIndex(where: { u.t >= $0 }) else { return }
+            if u.provider == .claude { week[i].claude += u.output } else { week[i].codex += u.output }
+            projects[u.project, default: 0] += u.output
+        }
+        claude.uses.values.forEach(add)
+        codex.uses.forEach(add)
+
+        let spend = claude.uses.values.map { Spend(t: $0.t, cost: $0.cost) }
+        let read = readings(in: places.helper + "/status")
+        let merged = mergeLimits(read) { t in spend.contains { $0.t > t } }
+        return Snapshot(
+            at: now, sessions: sessions, limits: estimate(merged, read, spend, now: now) + codex.currentLimits(), week: week,
+            projects: projects.map { ProjectTokens(name: $0.key, output: $0.value) }.filter { $0.output > 0 }
+                .sorted { ($0.output, $1.name) > ($1.output, $0.name) }.prefix(4).map { $0 },
+            active: [.claude, .codex].filter(active.contains))
+    }
+}

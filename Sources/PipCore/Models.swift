@@ -1,0 +1,93 @@
+import Foundation
+
+public enum Provider: String, Codable, Sendable { case claude, codex
+    public var name: String { self == .claude ? "Claude" : "Codex" }
+}
+
+public struct Session: Codable, Identifiable, Equatable, Sendable {
+    public enum State: String, Codable, Sendable { case needs, working, finished, idle }
+    /// The name the app gives the session, if it has one.
+    public var title: String?
+    public var name: String { title ?? project }
+    /// Where the session runs, so Pip can bring that app forward.
+    public enum Place: String, Codable, Sendable { case claudeApp, codexApp, terminal }
+    public var id: String, provider: Provider, project: String, state: State, detail: String
+    public var since: Millis, last: Millis
+    public var place: Place?
+    /// Stopped because a limit is used up. Waiting helps, the user cannot.
+    public var limitReached = false
+
+    public init(id: String, provider: Provider, project: String, state: State, detail: String, since: Millis, last: Millis, place: Place? = nil, limitReached: Bool = false) {
+        self.id = id; self.provider = provider; self.project = project; self.state = state; self.detail = detail
+        self.since = since; self.last = last; self.place = place; self.limitReached = limitReached
+    }
+}
+
+public struct Limit: Codable, Equatable, Sendable {
+    public var provider: Provider, label: String, used: Double, resetsAt: Millis, window: Millis, at: Millis
+    public var usedSince = false, estimated = false
+
+    public init(provider: Provider, label: String, used: Double, resetsAt: Millis, window: Millis, at: Millis, usedSince: Bool = false, estimated: Bool = false) {
+        self.provider = provider; self.label = label; self.used = used; self.resetsAt = resetsAt
+        self.window = window; self.at = at; self.usedSince = usedSince; self.estimated = estimated
+    }
+    /// What is left right now. A window that has reset is full again.
+    public func left(at now: Millis) -> Double { now >= resetsAt ? 100 : max(0, 100 - used) }
+}
+
+/// One answer from a model.
+struct Use {
+    var t: Millis, session: String, provider: Provider, model: String, project: String, output: Double, cost: Double
+}
+
+public struct DayTokens: Codable, Equatable, Sendable {
+    public var start: Millis, claude: Double, codex: Double
+    public var total: Double { claude + codex }
+    public init(start: Millis, claude: Double, codex: Double) { self.start = start; self.claude = claude; self.codex = codex }
+}
+
+public struct ProjectTokens: Codable, Equatable, Sendable {
+    public var name: String, output: Double
+    public init(name: String, output: Double) { self.name = name; self.output = output }
+}
+
+public struct Snapshot: Codable, Equatable, Sendable {
+    public var at: Millis
+    public var sessions: [Session], limits: [Limit]
+    /// Seven days, the last one is today. Counts what the models wrote (output tokens).
+    public var week: [DayTokens]
+    public var projects: [ProjectTokens]
+    /// Providers used in the last 24 hours. Only these influence the mood.
+    public var active: [Provider]
+
+    public init(at: Millis, sessions: [Session], limits: [Limit], week: [DayTokens], projects: [ProjectTokens], active: [Provider]) {
+        self.at = at; self.sessions = sessions; self.limits = limits; self.week = week; self.projects = projects; self.active = active
+    }
+    /// What the cookie jar shows: the short window, which moves as you work. Once any limit is used up,
+    /// that one, because nothing else counts until it refills.
+    public func jar(_ p: Provider, at now: Millis) -> Limit? {
+        let mine = limits.filter { $0.provider == p }
+        return mine.filter { $0.left(at: now) < 1 }.max { $0.resetsAt < $1.resetsAt } ?? mine.min { $0.window < $1.window }
+    }
+    /// The limit that runs out first for a provider.
+    public func tightest(_ p: Provider, at now: Millis) -> Limit? {
+        limits.filter { $0.provider == p }.min { $0.left(at: now) < $1.left(at: now) }
+    }
+}
+
+public enum Mood: String, CaseIterable, Sendable {
+    case happy, focus, wave, cheer, hungry, nap
+
+    /// How long Pip celebrates a finished session.
+    public static let celebration: Millis = 10 * minute
+
+    public init(_ s: Snapshot, now: Millis) {
+        let left = s.active.compactMap { s.tightest($0, at: now)?.left(at: now) }
+        if s.sessions.contains(where: { $0.state == .needs && !$0.limitReached }) { self = .wave }
+        else if !left.isEmpty, left.allSatisfy({ $0 < 1 }) { self = .nap }
+        else if s.sessions.contains(where: { $0.state == .finished && now - $0.since < Self.celebration }) { self = .cheer }
+        else if left.contains(where: { $0 < 20 }) { self = .hungry }
+        else if s.sessions.contains(where: { $0.state == .working }) { self = .focus }
+        else { self = .happy }
+    }
+}

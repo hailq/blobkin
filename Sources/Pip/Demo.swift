@@ -1,0 +1,47 @@
+import AppKit
+import PipCore
+import SwiftUI
+
+/// Made-up data for pictures and for trying each mood: Pip --demo wave
+enum Demo {
+    static func snapshot(_ m: Mood, now: Millis = Date().timeIntervalSince1970 * 1000) -> Snapshot {
+        func s(_ name: String, _ state: Session.State, _ detail: String, _ min: Double, _ p: Provider = .claude) -> Session {
+            Session(id: name, provider: p, project: name, state: state, detail: detail, since: now - min * minute, last: now, place: p == .claude ? .claudeApp : .codexApp)
+        }
+        let work = s("docs-site", .working, "Editing files", 6)
+        let sessions: [Session]
+        switch m {
+        case .happy, .nap: sessions = []
+        case .focus, .hungry: sessions = [work, s("billing-api", .working, "Working", 21, .codex)]
+        case .wave: sessions = [s("storefront", .needs, "Wants to run a command", 3), work]
+        case .cheer: sessions = [work, s("mobile-app", .finished, "Finished", 1)]
+        }
+        let used: Double = [.happy: 8, .hungry: 86, .nap: 100][m] ?? 42
+        let week = [[210, 90], [340, 120], [180, 260], [60, 20], [30, 0], [420, 150], [290, 110]].enumerated().map { DayTokens(start: startOfDay(now, back: 6 - $0), claude: Double($1[0]) * 1000, codex: Double($1[1]) * 1000) }
+        return Snapshot(at: now, sessions: sessions, limits: [
+            Limit(provider: .claude, label: "5 hours", used: used, resetsAt: now + 140 * minute, window: 5 * hour, at: now, estimated: true),
+            Limit(provider: .claude, label: "Week", used: 31, resetsAt: now + 3 * day, window: 7 * day, at: now),
+            Limit(provider: .codex, label: "5 hours", used: m == .nap ? 100 : 35, resetsAt: now + 205 * minute, window: 5 * hour, at: now),
+        ], week: week, projects: [("billing-api", 620_000), ("docs-site", 540_000), ("mobile-app", 430_000)].map { ProjectTokens(name: $0.0, output: $0.1) }, active: [.claude, .codex])
+    }
+
+    /// Saves pictures of the icon, every mood and every page. Used to check the drawings and to build the app icon.
+    @MainActor static func pictures(to folder: String) {
+        func save(_ image: NSBitmapImageRep, _ name: String) { try? image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + "/" + name + ".png")) }
+        func rep(_ image: NSImage) -> NSBitmapImageRep { NSBitmapImageRep(data: image.tiffRepresentation!)! }
+        let icon = ImageRenderer(content: AppIcon()); save(rep(icon.nsImage!), "icon")
+        for m in Mood.allCases { save(rep(Blob(mood: m, coat: .mint, tiny: true).image(CGSize(width: 24, height: 19), scale: 2)), "bar-\(m)") }
+        for (m, page, dark) in Mood.allCases.map({ ($0, Page.home, false) }) + [(.focus, .tokens, false), (.focus, .settings, false), (.wave, .home, true), (.focus, .tokens, true)] {
+            let host = NSHostingView(rootView: PipWindow(store: Store(demo: snapshot(m)), page: page, still: true))
+            let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: PipWindow.size), styleMask: .borderless, backing: .buffered, defer: false)
+            w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            w.contentView = host
+            w.orderBack(nil)
+            RunLoop.main.run(until: Date() + 0.4)
+            let r = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+            host.cacheDisplay(in: host.bounds, to: r)
+            save(r, "\(m)-\(page.rawValue)\(dark ? "-dark" : "")")
+            w.orderOut(nil)
+        }
+    }
+}

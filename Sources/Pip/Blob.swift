@@ -1,0 +1,174 @@
+import PipCore
+import SwiftUI
+
+extension Path {
+    /// Builds a path from the small part of the SVG language Pip's drawings use.
+    init(svg: String) {
+        self.init()
+        let scan = Scanner(string: svg)
+        scan.charactersToBeSkipped = CharacterSet(charactersIn: " ,")
+        var command: Character = "M", at = CGPoint.zero
+        func n() -> CGFloat { CGFloat(scan.scanDouble() ?? 0) }
+        while !scan.isAtEnd {
+            let letter = scan.scanCharacters(from: .letters)
+            if let c = letter?.last { command = c }
+            let from = scan.currentIndex, base = command.isLowercase ? at : .zero
+            func p() -> CGPoint { let x = n(); return CGPoint(x: base.x + x, y: base.y + n()) }
+            switch command.uppercased() {
+            case "M": at = p(); move(to: at)
+            case "L": at = p(); addLine(to: at)
+            case "H": at.x = base.x + n(); addLine(to: at)
+            case "V": at.y = base.y + n(); addLine(to: at)
+            case "Q": let c = p(); at = p(); addQuadCurve(to: at, control: c)
+            case "C": let a = p(), b = p(); at = p(); addCurve(to: at, control1: a, control2: b)
+            default: closeSubpath(); at = currentPoint ?? at
+            }
+            if letter == nil, scan.currentIndex == from { break } // not a number: stop instead of looping
+        }
+    }
+}
+
+extension Color {
+    init(_ hex: UInt32) { self.init(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
+}
+
+enum Coat: String, CaseIterable, Identifiable {
+    case mint, pink, lilac, butter, sky
+    var id: String { rawValue }
+    var body: Color { Color([.mint: 0x6fd3ae, .pink: 0xff9db5, .lilac: 0xb9a8f5, .butter: 0xffd166, .sky: 0x8cc8f5][self]!) }
+    var shade: Color { Color([.mint: 0x46ad89, .pink: 0xe4708f, .lilac: 0x8f7bdb, .butter: 0xe6a93a, .sky: 0x5b9fd6][self]!) }
+    var light: Color { Color([.mint: 0xa6ecd0, .pink: 0xffc9d6, .lilac: 0xd9cfff, .butter: 0xffe7a6, .sky: 0xc0e3ff][self]!) }
+}
+
+/// Draws Pip. `time` moves the animation; nil gives a still picture.
+struct Blob {
+    var mood: Mood, coat: Coat, time: Double? = nil, hop: Double = 0
+    /// Menu bar size: bolder features, no small details.
+    var tiny = false
+
+    static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
+    static let tinyBox = CGRect(x: 4, y: 28, width: 192, height: 154)
+
+    func draw(_ context: GraphicsContext, in rect: CGRect) {
+        let box = tiny ? Self.tinyBox : Self.box, k = min(rect.width / box.width, rect.height / box.height)
+        var g = context
+        g.translateBy(x: rect.midX - box.midX * k, y: rect.midY - box.midY * k)
+        g.scaleBy(x: k, y: k)
+        let ink = Color(0x3a1c38), bold: CGFloat = tiny ? 1.7 : 1
+        func wave(_ seconds: Double) -> Double { time.map { (1 - cos($0 * 2 * .pi / seconds)) / 2 } ?? 0 }
+        func line(_ c: GraphicsContext, _ d: String, _ color: Color, _ w: CGFloat) {
+            c.stroke(Path(svg: d), with: .color(color), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+        }
+        func oval(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ color: Color) {
+            c.fill(Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)), with: .color(color))
+        }
+
+        if !tiny { oval(g, 100, 181, 66, 7, Color(0x43203f).opacity(0.18)) }
+        if mood == .nap, !tiny {
+            for (i, d) in ["M158 40h16l-16 18h16", "M182 12h13l-13 15h13"].enumerated() {
+                var z = g
+                if let time {
+                    let p = ((time + Double(i) * 1.3) / 2.6).truncatingRemainder(dividingBy: 1)
+                    z.opacity = sin(p * .pi); z.translateBy(x: 10 * p - 5, y: 10 - 22 * p)
+                }
+                line(z, d, .white, 6)
+            }
+        }
+
+        var a = g // the whole body, moving
+        func squash(_ x: CGFloat, _ y: CGFloat) { a.translateBy(x: 100, y: 178); a.scaleBy(x: x, y: y); a.translateBy(x: -100, y: -178) }
+        if hop > 0 { a.translateBy(x: 0, y: -40 * sin(hop * .pi)) }
+        else {
+            switch mood {
+            case .nap: squash(1 + 0.04 * wave(3.4), 1 - 0.05 * wave(3.4))
+            case .cheer: let h = time == nil ? 0 : abs(sin((time ?? 0) * .pi / 0.9)); a.translateBy(x: 0, y: -26 * h); squash(1 - 0.04 * h, 1 + 0.05 * h)
+            default: a.translateBy(x: 0, y: -6 * wave(2.4))
+            }
+        }
+        if mood == .nap { squash(1.1, 0.71) }
+
+        func arm(_ c: GraphicsContext, _ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) {
+            let q = "M\(x1) \(y1)Q\((x1 + x2) / 2 + (x2 > 100 ? 8 : -8)) \((y1 + y2) / 2 + 8) \(x2) \(y2)"
+            line(c, q, x1 < 100 ? coat.body : coat.shade, 17)
+        }
+        if [.happy, .hungry].contains(mood) { arm(a, 38, 130, 18, 152); arm(a, 162, 130, 182, 152) }
+
+        let body = Path(svg: "M100 34C146 34 172 74 172 118C172 160 146 178 100 178C54 178 28 160 28 118C28 74 54 34 100 34Z")
+        a.fill(body, with: .color(coat.body))
+        a.drawLayer { c in
+            c.clip(to: body)
+            c.fill(Path(svg: "M126 20Q170 110 112 190H200V20Z"), with: .color(coat.shade.opacity(0.5)))
+            c.translateBy(x: 68, y: 58); c.rotate(by: .degrees(-28))
+            oval(c, 0, 0, 20, 9, coat.light)
+        }
+        if mood == .wave {
+            arm(a, 38, 130, 18, 150)
+            var w = a
+            w.translateBy(x: 160, y: 122); w.rotate(by: .degrees(24 * wave(0.8))); w.translateBy(x: -160, y: -122)
+            arm(w, 160, 122, 188, 72)
+        }
+        if mood == .cheer { arm(a, 40, 118, 14, 68); arm(a, 160, 118, 186, 68) }
+
+        if !tiny { for x: CGFloat in [56, 144] { oval(a, x, 122, 10, 7, Color(0xff7a9c).opacity(0.55)) } }
+        var eyes = a
+        if let time, time.truncatingRemainder(dividingBy: 4.6) < 0.14 { eyes.translateBy(x: 0, y: 104); eyes.scaleBy(x: 1, y: 0.1); eyes.translateBy(x: 0, y: -104) }
+        func open(_ y: CGFloat, _ r: CGFloat) {
+            for x: CGFloat in [76, 124] { oval(eyes, x, y, r * (tiny ? 1.35 : 1), r * (tiny ? 1.35 : 1), ink); if !tiny { oval(eyes, x - 3, y - 3, 3, 3, .white) } }
+        }
+        func arcs(_ s: Int) { for x in [66, 114] { line(a, "M\(x) 104q10 \(s) 20 0", ink, 6 * bold) } }
+        switch mood {
+        case .happy: open(102, 9); line(a, "M88 119q12 12 24 0", ink, 5.5 * bold)
+        case .focus:
+            open(106, tiny ? 5 : 7)
+            for x: CGFloat in [76, 124] { a.stroke(Path(ellipseIn: CGRect(x: x - 18, y: 86, width: 36, height: 36)), with: .color(ink), lineWidth: 5 * bold) }
+            line(a, "M94 101q6-4 12 0", ink, 5 * bold)
+            if !tiny { line(a, "M95 130h10", ink, 5.5) }
+            a.fill(Path(svg: "M54 134H146L152 180H48Z"), with: .color(Color(0xfff3ec)))
+            a.fill(Path(svg: "M118 134H146L152 180H124Z"), with: .color(Color(0xecd3cf)))
+            oval(a, 100, 157, 6, 6, Color(0xff9db5)); oval(a, 50, 168, 13, 10, coat.body); oval(a, 150, 168, 13, 10, coat.shade)
+        case .wave: open(98, 10); oval(a, 100, 124, 9, 10, ink)
+        case .cheer: arcs(-15); a.fill(Path(svg: "M84 114h32q-3 20-16 20q-13 0-16-20Z"), with: .color(ink))
+        case .hungry:
+            open(102, 9); line(a, "M86 124q5-7 10 0q5 7 10 0q5-7 8-2", ink, 5.5 * bold)
+            a.fill(Path(svg: "M150 58q14 18 0 22q-14-4 0-22Z"), with: .color(Color(0x6fb6f2)))
+        case .nap: arcs(10); line(a, "M95 124q5 5 10 0", ink, 5.5 * bold)
+        }
+    }
+
+    @MainActor func image(_ size: CGSize, scale: CGFloat = 2) -> NSImage {
+        let r = ImageRenderer(content: Canvas { c, s in draw(c, in: CGRect(origin: .zero, size: s)) }.frame(width: size.width, height: size.height))
+        r.scale = scale
+        return r.nsImage ?? NSImage(size: size)
+    }
+}
+
+/// The hills behind Pip. Day or night follows the clock.
+struct Scene {
+    var night: Bool
+    func draw(_ g: GraphicsContext, _ s: CGSize) {
+        let c: [UInt32] = night ? [0x3b2a6b, 0x8a5a9c, 0xfff1c9, 0x5d4486, 0x46336f] : [0xffb9a8, 0xffe7c2, 0xffd166, 0xf79db0, 0xec7f9d]
+        let all = CGRect(origin: .zero, size: s)
+        g.fill(Path(all), with: .linearGradient(Gradient(colors: [Color(c[0]), Color(c[1])]), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)))
+        if night { for i in 0..<14 { g.fill(Path(ellipseIn: CGRect(x: CGFloat(i * 61 % 100) / 100 * s.width, y: CGFloat(8 + i * 37 % 70) / 100 * s.height * 0.8, width: 2.5, height: 2.5)), with: .color(Color(c[2]))) } }
+        let r = s.height * 0.13, sun = CGPoint(x: s.width * 0.1 + r * 0.4, y: s.height * 0.24)
+        g.fill(Path(ellipseIn: CGRect(x: sun.x - r, y: sun.y - r, width: r * 2, height: r * 2)), with: .color(Color(c[2])))
+        if night { g.fill(Path(ellipseIn: CGRect(x: sun.x - r * 0.45, y: sun.y - r * 1.15, width: r * 1.8, height: r * 1.8)), with: .color(Color(0x43306f))) }
+        func hill(_ y0: CGFloat, _ c1: CGFloat, _ y1: CGFloat, _ color: Color) {
+            var p = Path(); p.move(to: CGPoint(x: 0, y: y0 * s.height))
+            p.addQuadCurve(to: CGPoint(x: s.width, y: y1 * s.height), control: CGPoint(x: s.width * 0.4, y: c1 * s.height))
+            p.addLine(to: CGPoint(x: s.width, y: s.height)); p.addLine(to: CGPoint(x: 0, y: s.height)); p.closeSubpath()
+            g.fill(p, with: .color(color))
+        }
+        hill(0.72, 0.42, 0.76, Color(c[3])); hill(0.86, 0.72, 0.8, Color(c[4]))
+    }
+}
+
+struct AppIcon: View {
+    var body: some View {
+        Canvas { g, s in
+            Scene(night: false).draw(g, s)
+            Blob(mood: .happy, coat: .mint).draw(g, in: CGRect(x: s.width * 0.1, y: s.height * 0.08, width: s.width * 0.8, height: s.height * 0.82))
+        }
+        .frame(width: 824, height: 824).clipShape(RoundedRectangle(cornerRadius: 186, style: .continuous)).padding(100)
+    }
+}

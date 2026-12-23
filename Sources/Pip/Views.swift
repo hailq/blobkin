@@ -1,0 +1,365 @@
+import PipCore
+import ServiceManagement
+import SwiftUI
+
+private func mix(_ light: UInt32, _ dark: UInt32) -> Color {
+    Color(nsColor: NSColor(name: nil) { a in NSColor(a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? Color(dark) : Color(light)) })
+}
+enum Look {
+    static let ink = mix(0x43203f, 0xffeef0), soft = mix(0x7a4a68, 0xd9b9d3), card = mix(0xfff8f3, 0x33203f), tile = mix(0xffe9e0, 0x4b3163)
+    static let hot = mix(0xc62f63, 0xff9dbb), onHot = mix(0xffffff, 0x43203f), line = mix(0xe3b5aa, 0x7a5f92)
+    static let butter = mix(0xffe39a, 0x6b5324), mint = mix(0xc3f0dd, 0x245748), lilac = mix(0xe2d8ff, 0x51408a)
+    static let claude = Color(0xef6f8f), codex = Color(0x7f78dd)
+}
+extension Font {
+    static func pip(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .rounded) }
+}
+
+func clock(_ t: Millis) -> String { Date(timeIntervalSince1970: t / 1000).formatted(date: .omitted, time: .shortened) }
+func refill(_ t: Millis, now: Millis) -> String {
+    t - now < 20 * hour ? clock(t) : Date(timeIntervalSince1970: t / 1000).formatted(.dateTime.weekday(.abbreviated).hour().minute())
+}
+func ago(_ since: Millis, now: Millis) -> String {
+    let m = Int(max(0, now - since) / minute)
+    return m < 1 ? "just now" : m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min"
+}
+func compact(_ n: Double) -> String { n < 1000 ? "\(Int(n))" : n < 999_500 ? "\(Int((n / 1000).rounded()))K" : String(format: "%.1fM", n / 1e6) }
+
+enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", settings = "Settings" }
+
+struct PipWindow: View {
+    @ObservedObject var store: Store
+    @State var page = Page.home
+    var still = false // for pictures
+
+    static let size = CGSize(width: 340, height: 520)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Header(store: store, still: still)
+            Group {
+                switch page {
+                case .home: Home(store: store)
+                case .tokens: Tokens(store: store)
+                case .settings: Settings(store: store)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            HStack(spacing: 4) {
+                ForEach(Page.allCases, id: \.self) { p in
+                    Button { page = p } label: {
+                        Text(p.rawValue).font(.pip(13, page == p ? .semibold : .medium)).frame(maxWidth: .infinity, minHeight: 32)
+                            .background(page == p ? Look.card : .clear, in: RoundedRectangle(cornerRadius: 12))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(page == p ? .isSelected : [])
+                }
+            }
+            .padding(6).background(Look.tile)
+        }
+        .foregroundStyle(Look.ink)
+        .background(Look.card)
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+}
+
+struct Header: View {
+    @ObservedObject var store: Store
+    var still: Bool
+    @AppStorage(Key.coat) private var coat = Coat.mint
+    @AppStorage(Key.quiet) private var quiet = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var booped: Date?
+    @State private var boops = 0
+
+    private var words: (String, String) {
+        guard let s = store.snapshot else { return ("Waking up…", "Reading the last three weeks.") }
+        if booped != nil { return (["Boop!", "Hee hee!", "Hello, you.", "Again, again!"][boops % 4], "That tickles.") }
+        switch store.mood {
+        case .happy: return s.limits.isEmpty && s.active.isEmpty ? ("Hello!", "Start Claude Code or Codex and I’ll watch.") : ("All calm!", "A good time for something big.")
+        case .focus: return ("Shh, we’re working", "Nothing needs you right now.")
+        case .wave: return ("Over here!", store.waiting == 1 ? "Someone has a question for you." : "\(store.waiting) sessions need you.")
+        case .cheer: return ("We did it!", "Finished and ready to look at.")
+        case .hungry: return ("Getting hungry…", "Only a few cookies left.")
+        case .nap:
+            let wake = s.active.compactMap { s.tightest($0, at: store.now)?.resetsAt }.min()
+            return ("Zzz…", wake.map { "Out of cookies. I’ll wake up at \(refill($0, now: store.now))." } ?? "Out of cookies.")
+        }
+    }
+
+    var body: some View {
+        let night = !(6..<19).contains(Calendar.current.component(.hour, from: Date(timeIntervalSince1970: store.now / 1000)))
+        let moving = !still && !quiet && !reduceMotion
+        ZStack(alignment: .topTrailing) {
+            Canvas { g, s in Scene(night: night).draw(g, s) }
+            HStack(spacing: 0) {
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { time in
+                    Canvas { g, s in
+                        let hop = booped.map { min(1, time.date.timeIntervalSince($0) / 0.5) } ?? 0
+                        Blob(mood: store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0)
+                            .draw(g, in: CGRect(origin: .zero, size: s))
+                    }
+                }
+                .frame(width: 142, height: 136)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    let t = Date()
+                    booped = t; boops += 1
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if booped == t { booped = nil } }
+                }
+                .accessibilityElement().accessibilityLabel("Pip").accessibilityAddTraits(.isButton)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(words.0).font(.pip(16, .bold))
+                    Text(words.1).font(.pip(13)).foregroundStyle(Look.soft)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(alignment: .leading) {
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 4).fill(Look.card).frame(width: 14, height: 14).rotationEffect(.degrees(45)).offset(x: -5)
+                        RoundedRectangle(cornerRadius: 18).fill(Look.card)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+            .padding(.trailing, 14).padding(.top, 10)
+        }
+        .frame(height: 152).clipped()
+    }
+}
+
+struct Home: View {
+    @ObservedObject var store: Store
+    @AppStorage(Key.notify) private var notify = false
+    @AppStorage("askedNotify") private var asked = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                if let s = store.snapshot {
+                    if !asked && !notify {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("May I tap you on the shoulder when a session needs you?").font(.pip(13, .semibold)).fixedSize(horizontal: false, vertical: true)
+                            HStack {
+                                Pill("Yes, please", hot: true) { asked = true; store.enableNotifications() }
+                                Pill("No, thanks") { asked = true }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    let asking = store.visible.filter { $0.state == .needs }, others = store.visible.filter { $0.state != .needs }
+                    ForEach(asking) { Row(store: store, session: $0) }
+                    ForEach([Provider.claude, .codex], id: \.self) { p in
+                        if let l = s.jar(p, at: store.now) { Jar(provider: p, limits: s.limits.filter { $0.provider == p }, jar: l, now: store.now) }
+                        else if s.active.contains(p) {
+                            Text("I can’t see \(p.name)’s cookies yet.").font(.pip(13)).foregroundStyle(Look.soft)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.tile, in: RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
+                    ForEach(others) { Row(store: store, session: $0) }
+                    if store.visible.isEmpty { Text("No sessions right now.").font(.pip(13)).foregroundStyle(Look.soft).frame(maxWidth: .infinity, minHeight: 36) }
+                }
+            }
+            .padding(12)
+        }
+    }
+}
+
+struct Pill: View {
+    var text: String, hot = false, action: () -> Void
+    init(_ text: String, hot: Bool = false, action: @escaping () -> Void) { self.text = text; self.hot = hot; self.action = action }
+    var body: some View {
+        Button(action: action) {
+            Text(text).font(.pip(13, .semibold)).padding(.horizontal, 12).frame(minHeight: 28)
+                .foregroundStyle(hot ? Look.onHot : Look.card).background(hot ? Look.hot : Look.ink, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct Row: View {
+    @ObservedObject var store: Store
+    var session: Session
+    var body: some View {
+        let s = session, needs = s.state == .needs && !s.limitReached
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(s.name).font(.pip(14, .semibold)).lineLimit(1)
+                Text("\(s.detail), \(ago(s.since, now: store.now))").font(.pip(12)).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if s.state != .working {
+                if store.app(for: s) != nil, !s.limitReached { Pill("Show me", hot: needs) { store.show(s) } }
+                else { Pill("Got it") { store.dismiss(s) } }
+            }
+        }
+        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 7).frame(minHeight: 46)
+        .background(needs ? Look.butter : s.state == .working ? Look.lilac : s.limitReached ? Look.tile : Look.mint, in: RoundedRectangle(cornerRadius: 16))
+        .help("\(s.name), a \(s.provider.name) session in \(s.project)")
+    }
+}
+
+struct Jar: View {
+    var provider: Provider, limits: [Limit], jar: Limit, now: Millis
+    @AppStorage(Key.exact) private var details = false
+
+    private func percent(_ l: Limit) -> String { "\(Int(l.left(at: now).rounded()))% left" }
+    private func about(_ l: Limit) -> String {
+        now >= l.resetsAt ? "\(l.label): refilled at \(refill(l.resetsAt, now: now))" : "\(l.label): refills \(refill(l.resetsAt, now: now))"
+    }
+    /// Readings only arrive while an app is used, so an old one says how old it is.
+    private var age: String? { now - jar.at > 10 * minute ? "last used \(ago(jar.at, now: now)) ago" : nil }
+
+    var body: some View {
+        let left = jar.left(at: now)
+        Button { details.toggle() } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(provider.name).font(.pip(14, .semibold))
+                    if let age { Text(age).font(.pip(11)).foregroundStyle(Look.soft) }
+                    Spacer(minLength: 4)
+                    Text(left < 1 ? "Empty, more at \(refill(jar.resetsAt, now: now))" : percent(jar)).font(.pip(12, .semibold)).monospacedDigit()
+                }
+                Canvas { g, s in
+                    let w = min(s.height, s.width / 10 - 4), step = (s.width - w) / 9
+                    for i in 0..<10 { Cookie.draw(g, CGRect(x: CGFloat(i) * step, y: (s.height - w) / 2, width: w, height: w), part: left / 10 - Double(i)) }
+                }
+                .frame(height: 24)
+                ForEach(limits.filter { $0 != jar }, id: \.label) { l in
+                    HStack(spacing: 8) {
+                        Text(l.label)
+                        GeometryReader { g in
+                            Capsule().fill(Look.line.opacity(0.45))
+                            Capsule().fill(Color(0xd98f4e)).frame(width: max(5, g.size.width * l.left(at: now) / 100))
+                        }
+                        .frame(height: 5)
+                        Text(percent(l)).monospacedDigit()
+                    }
+                    .font(.pip(12)).foregroundStyle(Look.soft)
+                }
+                if details {
+                    Text((limits.map(about) + (limits.contains(where: \.estimated) ? ["Estimated from your tokens"] : [])).joined(separator: "\n"))
+                        .font(.pip(12)).foregroundStyle(Look.soft).padding(.top, 2)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 9).background(Look.tile, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(details ? "Hide refill times" : "Show refill times")
+        .accessibilityLabel("\(provider.name): " + limits.map { "\(percent($0)), \(about($0))" }.joined(separator: ". "))
+    }
+}
+
+enum Cookie {
+    /// `part`: 1 or more is a whole cookie, between 0 and 1 a bitten one, 0 or less an empty spot.
+    static func draw(_ context: GraphicsContext, _ r: CGRect, part: Double) {
+        var g = context
+        g.translateBy(x: r.minX, y: r.minY); g.scaleBy(x: r.width / 24, y: r.height / 24)
+        func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
+        if part < 0.1 { g.stroke(dot(12, 12, 9.5), with: .color(Look.line), style: StrokeStyle(lineWidth: 1.6, dash: [3, 3])); return }
+        g.drawLayer { c in
+            c.fill(dot(12, 12, 11), with: .color(Color(0xd98f4e)))
+            c.fill(Path(svg: "M17 3Q24 8 22 15Q18 23 8 22.300Q18 14 17 3Z"), with: .color(Color(0xb96f33)))
+            for (x, y, r) in [(8, 8, 2), (13, 13, 2.1), (7, 15, 1.6), (15.5, 7.5, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { c.fill(dot(x, y, r), with: .color(Color(0x5b2f24))) }
+            if part < 1 { 
+                // More bites as the cookie goes.
+                c.blendMode = .destinationOut
+                let bites: [(CGFloat, CGFloat, CGFloat)] = [(21, 5, 5), (22, 12, 4), (19, 20, 6), (15, 12, 6), (13, 3, 6)]
+                for (x, y, r) in bites.prefix(part > 0.7 ? 2 : part > 0.4 ? 3 : 5) { c.fill(dot(x, y, r), with: .color(.black)) }
+            }
+        }
+    }
+}
+
+struct Tokens: View {
+    @ObservedObject var store: Store
+    @State private var picked = 6
+
+    var body: some View {
+        if let s = store.snapshot, s.week.count == 7 {
+            let d = s.week[picked], top = max(1, s.week.map(\.total).max() ?? 1)
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(compact(d.total)) tokens").font(.pip(20, .bold))
+                    Text("Written \(picked == 6 ? "today" : "on " + name(d, .wide)): Claude \(compact(d.claude)), Codex \(compact(d.codex))").font(.pip(12)).foregroundStyle(Look.soft)
+                }
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(0..<7, id: \.self) { i in
+                        let b = s.week[i]
+                        Button { picked = i } label: {
+                            VStack(spacing: 2) {
+                                Spacer(minLength: 0)
+                                if b.codex > 0 { RoundedRectangle(cornerRadius: 4).fill(Look.codex).frame(height: max(3, b.codex / top * 92)) }
+                                if b.claude > 0 { RoundedRectangle(cornerRadius: 4).fill(Look.claude).frame(height: max(3, b.claude / top * 92)) }
+                                Text(i == 6 ? "Today" : name(b, .abbreviated)).font(.pip(11, picked == i ? .bold : .medium)).fixedSize().padding(.top, 2)
+                            }
+                            .padding(.horizontal, 3).padding(.vertical, 4).frame(maxWidth: .infinity)
+                            .background(picked == i ? Look.card : .clear, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).onHover { if $0 { picked = i } }
+                        .accessibilityLabel("\(name(b, .wide)): Claude \(compact(b.claude)), Codex \(compact(b.codex)) tokens")
+                    }
+                }
+                .frame(height: 122).padding(8).background(Look.tile, in: RoundedRectangle(cornerRadius: 16))
+                HStack(spacing: 14) { key("Claude", Look.claude); key("Codex", Look.codex) }
+                if !s.projects.isEmpty {
+                    VStack(spacing: 5) {
+                        Text("Busiest projects this week").font(.pip(13, .semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                        ForEach(s.projects.prefix(3), id: \.name) { p in HStack { Text(p.name).lineLimit(1); Spacer(); Text(compact(p.output)).monospacedDigit() }.font(.pip(12)) }
+                    }
+                }
+            }
+            .padding(12)
+        }
+    }
+    private func name(_ d: DayTokens, _ w: Date.FormatStyle.Symbol.Weekday) -> String { Date(timeIntervalSince1970: d.start / 1000 + 3600).formatted(.dateTime.weekday(w)) }
+    private func key(_ t: String, _ c: Color) -> some View { HStack(spacing: 5) { RoundedRectangle(cornerRadius: 4).fill(c).frame(width: 11, height: 11); Text(t).font(.pip(12)) } }
+}
+
+struct Settings: View {
+    @ObservedObject var store: Store
+    @AppStorage(Key.coat) private var coat = Coat.mint
+    @AppStorage(Key.exact) private var exact = false
+    @AppStorage(Key.quiet) private var quiet = false
+    @AppStorage(Key.notify) private var notify = false
+    @State private var login = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Color").font(.pip(13, .semibold))
+                Spacer()
+                ForEach(Coat.allCases) { c in
+                    Button { coat = c; store.onChange() } label: {
+                        Circle().fill(c.body).frame(width: 24, height: 24).padding(3)
+                            .overlay(Circle().strokeBorder(coat == c ? Look.hot : .clear, lineWidth: 2.5)).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel(c.rawValue).accessibilityAddTraits(coat == c ? .isSelected : [])
+                }
+            }
+            toggle("Refill times", "When each limit fills up again", $exact)
+            toggle("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
+                   Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
+            toggle("Quiet mode", "No movement and no sounds", $quiet)
+            toggle("Open at login", "Pip is there when your Mac starts", Binding(get: { login }, set: { on in
+                try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+                login = SMAppService.mainApp.status == .enabled
+            }))
+            Text("Pip only reads files on this Mac and never goes online.").font(.pip(12)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true)
+            Pill("Quit Pip") { NSApp.terminate(nil) }
+        }
+        .padding(14)
+    }
+    private func toggle(_ title: String, _ text: String, _ on: Binding<Bool>) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.pip(13, .semibold))
+                Text(text).font(.pip(12)).foregroundStyle(Look.soft)
+            }
+            Spacer()
+            Toggle(title, isOn: on).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(0x2b8f6c))
+        }
+    }
+}

@@ -1,0 +1,167 @@
+import AppKit
+import CoreServices
+import PipCore
+import SwiftUI
+import UserNotifications
+
+enum Key { static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify" }
+
+/// Watches the files, keeps the latest snapshot, and tells you when a session needs you.
+@MainActor
+final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
+    @Published private(set) var snapshot: Snapshot?
+    @Published private(set) var dismissed: Set<String> = []
+    @Published var notificationsBlocked = false
+    var onChange: () -> Void = {}
+
+    private let demo: Snapshot?
+    private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
+    private var engine: Engine?
+    private var stream: FSEventStreamRef?, timer: Timer?
+    private var scanning = false, again = false
+    private var announced = Set<String>(), started = Date().timeIntervalSince1970 * 1000
+    private var lastTerminal: String?
+
+    init(demo: Snapshot? = nil) {
+        self.demo = demo
+        super.init()
+        snapshot = demo
+    }
+
+    func start() {
+        // Notifications need a real app bundle. The bare program (used for tests) goes without.
+        if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
+        guard demo == nil else { return }
+        let places = Engine.Places()
+        engine = Engine(places)
+        watch(places.watched)
+        // A slow tick for everything that changes with time alone: minutes, refills, midnight.
+        timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
+        timer?.tolerance = 5
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+            MainActor.assumeIsolated { if let id, Self.terminals.contains(id) { self?.lastTerminal = id } }
+        }
+        refresh()
+    }
+
+    func refresh() {
+        guard let engine else { return }
+        if scanning { again = true; return }
+        scanning = true
+        queue.async {
+            let s = engine.collect()
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                self.scanning = false
+                self.snapshot = s
+                self.announce(s)
+                self.onChange()
+                if self.again { self.again = false; self.refresh() }
+            } }
+        }
+    }
+
+    private func watch(_ folders: [String]) {
+        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
+            let store = Unmanaged<Store>.fromOpaque(info!).takeUnretainedValue()
+            MainActor.assumeIsolated { store.refresh() }
+        }
+        stream = FSEventStreamCreate(nil, callback, &context, folders as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 1, FSEventStreamCreateFlags(kFSEventStreamCreateFlagNone))
+        if let stream { FSEventStreamSetDispatchQueue(stream, .main); FSEventStreamStart(stream) }
+    }
+
+    // MARK: What the window shows
+
+    var now: Millis { demo?.at ?? Date().timeIntervalSince1970 * 1000 }
+
+    /// Sessions worth a line: waiting, working, or finished within the last hour and not put away.
+    var visible: [Session] {
+        (snapshot?.sessions ?? []).filter { s in
+            switch s.state {
+            case .needs, .working: return !dismissed.contains(Self.key(s))
+            case .finished: return now - s.since < hour && !dismissed.contains(Self.key(s))
+            case .idle: return false
+            }
+        }
+    }
+    var waiting: Int { visible.filter { $0.state == .needs && !$0.limitReached }.count }
+
+    var mood: Mood {
+        guard var s = snapshot else { return .nap }
+        s.sessions = visible
+        return Mood(s, now: now)
+    }
+
+    static func key(_ s: Session) -> String { "\(s.id)@\(Int(s.since))" }
+    func dismiss(_ s: Session) { dismissed.insert(Self.key(s)); onChange() }
+
+    // MARK: Bringing the right app forward
+
+    private static let terminals = ["com.googlecode.iterm2", "com.apple.Terminal", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty",
+                                    "com.github.wez.wezterm", "org.alacritty", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92", "dev.zed.Zed"]
+
+    /// The app a session runs in. For terminals, the one used last, because the logs do not say which.
+    func app(for s: Session) -> URL? {
+        let id: String?
+        switch s.place {
+        case .claudeApp: id = "com.anthropic.claudefordesktop"
+        case .codexApp: id = "com.openai.codex"
+        case .terminal:
+            let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+            id = lastTerminal.flatMap { running.contains($0) ? $0 : nil } ?? Self.terminals.first(where: running.contains)
+        case nil: id = nil
+        }
+        return id.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+    }
+
+    /// Closes the window after "Show me", so it does not cover the app it opens.
+    var onShow: () -> Void = {}
+
+    func show(_ s: Session) {
+        if s.state == .finished { dismiss(s) }
+        if let url = app(for: s) { NSWorkspace.shared.openApplication(at: url, configuration: .init()); onShow() }
+    }
+
+    // MARK: Notifications
+
+    private func announce(_ s: Snapshot) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        let center = UNUserNotificationCenter.current(), on = UserDefaults.standard.bool(forKey: Key.notify)
+        let waiting = s.sessions.filter { $0.state == .needs && !$0.limitReached }
+        let keys = Set(waiting.map(Self.key)), answered = announced.subtracting(keys)
+        if !answered.isEmpty { center.removeDeliveredNotifications(withIdentifiers: Array(answered)) }
+        announced.formIntersection(keys)
+        guard on else { return }
+        for q in waiting where q.since > started && !announced.contains(Self.key(q)) {
+            // Questions answered within a few seconds are not worth a tap on the shoulder.
+            let age = s.at - q.since
+            if age < 3000 { DispatchQueue.main.asyncAfter(deadline: .now() + (3100 - age) / 1000) { [weak self] in self?.refresh() }; continue }
+            announced.insert(Self.key(q))
+            let c = UNMutableNotificationContent()
+            c.title = "\(q.name) needs you"
+            c.body = q.detail
+            c.userInfo = ["session": q.id]
+            if !UserDefaults.standard.bool(forKey: Key.quiet) { c.sound = .default }
+            center.add(UNNotificationRequest(identifier: Self.key(q), content: c, trigger: nil))
+        }
+    }
+
+    /// Asks macOS for permission. Only ever called from the button or switch in the window.
+    func enableNotifications() {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { ok, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                UserDefaults.standard.set(ok, forKey: Key.notify)
+                self.notificationsBlocked = !ok
+            } }
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let id = response.notification.request.content.userInfo["session"] as? String
+        await MainActor.run { if let s = snapshot?.sessions.first(where: { $0.id == id }) { show(s) } }
+    }
+}
