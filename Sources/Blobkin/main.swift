@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var panel: Panel?, clicks: Any?, closedAt = Date.distantPast
     private var shown = ""
-    private lazy var pet = Pet(store: store) { [weak self] in if self?.panel == nil { self?.toggle() } }
+    private lazy var pet = Pet(store: store) { [weak self] pip in self?.flip(beside: pip) }
     private let testing = option("--selfie") != nil
 
     init(demo: Mood?) { store = Store(demo: demo.map { Demo.snapshot($0) }) }
@@ -76,6 +76,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
             }
+            // Real clicks on the desktop pet, like 75,140/75,50 or 75,50,2 for a double click.
+            for (n, c) in (option("--boop") ?? "").split(separator: "/").enumerated() {
+                let v = c.split(separator: ",").compactMap { Double($0) }
+                guard v.count > 1 else { continue }
+                wait += 0.7
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
+                    guard let w = pet.body else { print("no pet"); return }
+                    for k in 1...max(1, v.count > 2 ? Int(v[2]) : 1) { for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        NSEvent.mouseEvent(with: t, location: CGPoint(x: v[0], y: v[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: k, pressure: 1).map(w.sendEvent)
+                    } }
+                    print("click \(n + 1): \(pet.saying ?? "nothing")")
+                }
+                // Eight pictures of the reaction.
+                if args.contains("--strip") { for i in 0..<8 { DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.04 + Double(i) * 0.08) { [self] in
+                    if let p = pet.live { try? NSBitmapImageRep(cgImage: p).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: "-strip\(n)\(i).png"))) }
+                } } }
+            }
             click("--click")
             if let text = option("--type") {
                 // Straight into the field that was clicked, so the keyboard stays with the person at the Mac.
@@ -113,7 +130,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.setAccessibilityLabel(waiting > 0 ? "Blobkin, \(waiting) waiting" : "Blobkin, \(mood.rawValue)")
     }
 
-    @objc private func toggle() {
+    @objc private func toggle() { flip(beside: nil) }
+
+    /// Under the menu bar icon, or next to the desktop pet when it was opened from there.
+    private func flip(beside pip: CGRect?) {
         if panel != nil { close(); return }
         // The click that closed the window can also reach the menu bar button.
         guard Date().timeIntervalSince(closedAt) > 0.25, let bar = item.button?.window else { return }
@@ -123,12 +143,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.onCancel = { [weak self] in self?.close() }
         let screen = (bar.screen ?? NSScreen.main)?.frame ?? .zero
         let x = min(max(bar.frame.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
-        p.setFrame(CGRect(x: x, y: bar.frame.minY - 6 - size.height, width: size.width, height: size.height), display: true)
+        var at = CGPoint(x: x, y: bar.frame.minY - 6 - size.height)
+        if let pip, let area = (NSScreen.screens.first { $0.frame.intersects(pip) } ?? NSScreen.main)?.visibleFrame { at = Smalltalk.beside(pip, size, in: area) }
+        p.setFrame(CGRect(origin: at, size: size), display: true)
         panel = p
         // Tests stay out of sight and leave the keyboard alone.
         if testing { p.setFrameOrigin(CGPoint(x: -9000, y: 200)); p.orderFrontRegardless(); return }
         p.makeKeyAndOrderFront(nil)
-        item.button?.highlight(true)
+        item.button?.highlight(pip == nil)
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
     }
 

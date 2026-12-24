@@ -326,4 +326,38 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(Mood(snapshot([.finished]), now: t0 + minute), .cheer)
         XCTAssertEqual(Mood(snapshot([.finished]), now: t0 + hour), .happy)
     }
+
+    func testSmalltalkTellsTheMostUsefulThingFirst() {
+        let now: Millis = 1_700_000_000_000
+        func session(_ name: String, _ state: Session.State, _ detail: String, _ minutes: Double, limit: Bool = false) -> Session {
+            Session(id: name, provider: .claude, project: name, state: state, detail: detail, since: now - minutes * 60_000, last: now, limitReached: limit)
+        }
+        func jar(_ p: Provider, _ used: Double, _ inMinutes: Double = 60) -> Limit { Limit(provider: p, label: "5 hours", used: used, resetsAt: now + inMinutes * 60_000, window: 5 * 3_600_000, at: now) }
+        func facts(_ sessions: [Session], _ limits: [Limit], week: Double = 0, weather: Weather? = nil) -> [Fact] {
+            Smalltalk.facts(Snapshot(at: now, sessions: sessions, limits: limits, week: week == 0 ? [] : [DayTokens(start: now, claude: week, codex: 0)], projects: [], active: limits.map(\.provider)), now: now, weather: weather) { _ in "15:40" }
+        }
+        let all = facts([session("docs", .working, "Editing files", 6), session("api", .working, "Working", 21), session("app", .finished, "Finished", 1), session("shop", .needs, "Wants to run a command", 3)],
+                        [jar(.claude, 42), jar(.codex, 86)], week: 1_250_000, weather: Weather(kind: .sun, celsius: 20, day: true, at: Date(), rain: 70))
+        XCTAssertEqual(all.map { [$0.title, $0.text].compactMap { $0 }.joined(separator: ": ") }, [
+            "shop: Wants to run a command", "app: is finished!", "Codex: 1 cookie left, more at 15:40", "2 are busy: api: working, 21 min",
+            "Claude: 6 cookies left, more at 15:40", "This week: 1.2M tokens written, 1.2M today", "20°, sunny. Rain today: 70%"])
+        XCTAssertEqual(all.map(\.offer), [.show, .show, .open, .open, .open, .open, nil])
+        // A calm day starts with the weather, and without anything to tell there is only the giggle.
+        XCTAssertEqual(facts([], [jar(.claude, 0)], weather: Weather(kind: .rain, celsius: 14, day: true, at: Date(), rain: 90)).map(\.text), ["14°, bring an umbrella", "The cookie jar is full"])
+        XCTAssertEqual(facts([], []), [])
+        // One session is told by name. A session that waits for a refill asks nothing.
+        XCTAssertEqual(facts([session("docs", .working, "Editing files", 6)], []).first, Fact(title: "docs", text: "Editing files, 6 min", offer: .open))
+        XCTAssertEqual(facts([session("docs", .needs, "Limit reached", 6, limit: true)], [jar(.claude, 100)]).map(\.text), ["Out of cookies, more at 15:40"])
+        XCTAssertEqual(facts([], [jar(.claude, 97), jar(.codex, 100, -5)]).map(\.text), ["Only crumbs left, more at 15:40", "The cookie jar is full"])
+    }
+
+    func testWindowOpensBesidePip() {
+        let size = CGSize(width: 340, height: 560), area = CGRect(x: 0, y: 0, width: 1440, height: 870)
+        XCTAssertEqual(Smalltalk.beside(CGRect(x: 1250, y: 20, width: 150, height: 171), size, in: area), CGPoint(x: 902, y: 20))
+        XCTAssertEqual(Smalltalk.beside(CGRect(x: 30, y: 700, width: 150, height: 171), size, in: area), CGPoint(x: 188, y: 302))
+        // A second screen left of the main one, and Pip in the middle of a narrow one.
+        XCTAssertEqual(Smalltalk.beside(CGRect(x: -1900, y: 0, width: 150, height: 171), size, in: CGRect(x: -1920, y: 0, width: 1920, height: 1080)), CGPoint(x: -1742, y: 8))
+        let tight = Smalltalk.beside(CGRect(x: 200, y: 0, width: 150, height: 171), size, in: CGRect(x: 0, y: 0, width: 600, height: 600))
+        XCTAssertTrue(tight.x >= 8 && tight.x + 340 <= 592 && tight.y >= 8)
+    }
 }

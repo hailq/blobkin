@@ -35,11 +35,6 @@ func clock(_ t: Millis) -> String { Date(timeIntervalSince1970: t / 1000).format
 func refill(_ t: Millis, now: Millis) -> String {
     t - now < 20 * hour ? clock(t) : Date(timeIntervalSince1970: t / 1000).formatted(.dateTime.weekday(.abbreviated).hour().minute())
 }
-func ago(_ since: Millis, now: Millis) -> String {
-    let m = Int(max(0, now - since) / minute)
-    return m < 1 ? "just now" : m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min"
-}
-func compact(_ n: Double) -> String { n < 1000 ? "\(Int(n))" : n < 999_500 ? "\(Int((n / 1000).rounded()))K" : String(format: "%.1fM", n / 1e6) }
 
 enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", outfits = "Outfits", settings = "Settings" }
 

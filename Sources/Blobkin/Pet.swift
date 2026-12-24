@@ -40,11 +40,15 @@ final class Pet: NSObject {
 
     /// Someone can see it. A covered or hidden pet stands still.
     private var seen = true, view: PetView?, skyWatch: AnyCancellable?
-    private let store: Store, open: () -> Void
+    private let store: Store, open: (CGRect) -> Void
     private(set) var body: NSPanel?, bubble: NSPanel?
-    private var said: Say?, talk: String?, boops = 0, wasHungry = false
+    private var said: Say?, wasHungry = false
+    /// What Pip says for a moment, and the question that was already known then. A new question interrupts.
+    private var talk: (say: Say, known: String?)?
+    /// Which fact comes next while someone keeps clicking.
+    private var turn = 0, boops = 0, chatting = false
 
-    init(store: Store, open: @escaping () -> Void) {
+    init(store: Store, open: @escaping (CGRect) -> Void) {
         self.store = store; self.open = open
         super.init()
         skyWatch = store.sky.objectWillChange.sink { [weak self] in self?.changed() }
@@ -56,9 +60,10 @@ final class Pet: NSObject {
     }
     /// Which picture is on screen this moment, for tests.
     var frame: String { "\(seen ? "seen" : "covered") \(view?.current ?? -1)/\(view?.pictures.count ?? 0)" }
-    var saying: String? { bubble?.isVisible == true ? said?.text : nil }
+    var saying: String? { bubble?.isVisible == true ? said.map { [$0.title, $0.text, $0.button.map { "[\($0)]" }].compactMap { $0 }.joined(separator: " | ") } : nil }
     /// The picture itself, for tests.
     var portrait: CGImage? { view?.pictures.last }
+    var live: CGImage? { view?.live }
 
     @objc nonisolated private func changed() { DispatchQueue.main.async { MainActor.assumeIsolated { self.update() } } }
     @objc private func screens() { if let b = body { b.setFrameOrigin(Self.onScreen(b.frame.origin)); update() } }
@@ -71,7 +76,7 @@ final class Pet: NSObject {
         if body == nil { show() }
         paint()
         let hungry = store.mood == .hungry
-        if hungry, !wasHungry { say("Psst. \(store.hungryWords)", for: 20) }
+        if hungry, !wasHungry { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
         speak()
     }
@@ -121,9 +126,11 @@ final class Pet: NSObject {
         var session: Session? = nil
     }
 
+    private var question: Session? { store.visible.first { $0.state == .needs && !$0.limitReached } }
+
     private var words: Say? {
-        if let q = store.visible.first(where: { $0.state == .needs && !$0.limitReached }) { return Say(title: q.name, text: q.detail, button: store.app(for: q) != nil ? "Show me" : "Got it", session: q) }
-        if let talk { return Say(text: talk) }
+        if let talk, question.map(Store.key) == nil || question.map(Store.key) == talk.known { return talk.say }
+        if let q = question { return Say(title: q.name, text: q.detail, button: store.app(for: q) != nil ? "Show me" : "Got it", session: q) }
         // Quiet mode keeps only the questions.
         if !UserDefaults.standard.bool(forKey: Key.quiet), store.mood == .cheer, let d = store.visible.first(where: { $0.state == .finished }) {
             return Say(title: d.name, text: "is finished!", button: "Got it", session: d)
@@ -136,7 +143,9 @@ final class Pet: NSObject {
         guard let w = words else { bubble?.orderOut(nil); bubble = nil; said = nil; return }
         if w != said || bubble == nil {
             let view = NSHostingView(rootView: Bubble(say: w) { [weak self] in
-                guard let self, let s = w.session else { return }
+                guard let self else { return }
+                self.quiet()
+                guard let s = w.session else { self.openWindow(); return }
                 if w.button == "Show me" { store.show(s) } else { store.dismiss(s) }
             })
             let p = bubble ?? Self.panel(.zero)
@@ -156,18 +165,33 @@ final class Pet: NSObject {
         bubble.setFrameOrigin(CGPoint(x: min(max(f.midX - s.width / 2, area.minX + 4), area.maxX - s.width - 4), y: above + s.height <= area.maxY ? above : f.minY - s.height + 4))
     }
 
-    private func say(_ text: String, for seconds: Double) {
-        talk = text
+    private func say(_ s: Say, for seconds: Double) {
+        talks += 1
+        let mine = talks
+        talk = (s, question.map(Store.key))
         speak()
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if self?.talk == text { self?.talk = nil; self?.speak() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if self?.talks == mine { self?.quiet() } }
     }
+    private var talks = 0
+    private func quiet() { talks += 1; talk = nil; chatting = false; speak() }
 
     // MARK: Hands
 
-    func boop() {
-        if lively { view?.hop() }
-        say(LivePip.giggle(boops, asleep: store.mood == .nap), for: 2.4)
+    /// A click: Pip reacts to where it was touched and tells the most useful thing. More clicks tell the rest.
+    func boop(_ spot: Touch.Spot = .face) {
+        let friend = Friend.chosen, asleep = store.mood == .nap
+        if lively { view?.play(asleep ? .stir : Touch.move(friend, spot)) }
+        var s = store.snapshot
+        s?.sessions = store.visible
+        let facts = s.map { Smalltalk.facts($0, now: store.now, weather: store.sky.now, fahrenheit: usesFahrenheit) { refill($0, now: store.now) } } ?? []
+        turn = chatting ? turn + 1 : 0
+        let word = asleep ? "Five more minutes…" : Touch.word(friend, spot, boops), i = turn % (facts.count + 1)
         boops += 1
+        if i < facts.count {
+            let f = facts[i], button = f.offer.map { $0 == .open ? "Open Blobkin" : f.session.flatMap(store.app) != nil ? "Show me" : "Got it" }
+            say(Say(title: f.title ?? word, text: f.text, button: button, session: f.session), for: 7)
+        } else { say(Say(text: word), for: 2.4) }
+        chatting = true
     }
     func moved(to o: CGPoint) { body?.setFrameOrigin(o); place() }
     func dropped() {
@@ -180,7 +204,12 @@ final class Pet: NSObject {
         for (t, a) in [("Open Blobkin", #selector(openWindow)), ("Hide from the Desktop", #selector(hide))] { m.addItem(withTitle: t, action: a, keyEquivalent: "").target = self }
         return m
     }
-    @objc private func openWindow() { open() }
+    /// Next to Pip and its bubble, so neither is covered.
+    @objc func openWindow() {
+        quiet()
+        guard let body else { return }
+        open(bubble?.isVisible == true ? body.frame.union(bubble!.frame) : body.frame)
+    }
     @objc private func hide() { UserDefaults.standard.set(false, forKey: Key.pet) }
 }
 
@@ -188,7 +217,7 @@ final class Pet: NSObject {
 /// window does, would keep the processor busy all day.
 final class PetView: NSView {
     weak var pet: Pet?
-    private var look = "", grab: CGPoint?, start = CGPoint.zero, dragging = false
+    private var look = "", worn = false, grab: CGPoint?, start = CGPoint.zero, dragging = false
     private(set) var pictures: [CGImage] = []
     private let picture = CALayer()
 
@@ -205,7 +234,7 @@ final class PetView: NSView {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
         let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
         guard new != look else { return }
-        look = new
+        look = new; worn = blob.hat != .none && blob.hat != .flower
         // One loop per mood. Most go up and come back the same way, so half of it is enough.
         let (length, count): (Double, Int) = switch blob.mood {
         case .cheer: (0.9, 13)
@@ -241,10 +270,34 @@ final class PetView: NSView {
 
     var current: Int { pictures.firstIndex { $0 === (picture.presentation()?.contents as AnyObject?) } ?? -1 }
 
-    func hop() {
-        let a = CAKeyframeAnimation(keyPath: "transform.translation.y")
-        a.values = [0, 18, 26, 18, 0]; a.duration = 0.5; a.calculationMode = .cubic
-        picture.add(a, forKey: "hop")
+    /// Moves the whole picture for a moment, on top of the loop.
+    func play(_ m: Touch.Move) {
+        let a = CAKeyframeAnimation(keyPath: "transform"), feet = Pet.size.height / 2 - 9
+        a.values = m.poses.map { p -> NSValue in
+            // Around the feet, so Pip stays on the ground.
+            var t = CATransform3DMakeTranslation(p.x, p.y - feet, 0)
+            t = CATransform3DRotate(t, p.turn * .pi / 180, 0, 0, 1)
+            t = CATransform3DScale(t, p.wide, p.tall, 1)
+            return NSValue(caTransform3D: CATransform3DTranslate(t, 0, feet, 0))
+        }
+        a.duration = m.seconds; a.calculationMode = m.stiff ? .discrete : .cubic
+        picture.add(a, forKey: "touch")
+        if m.blinks, pictures.count > 1, let shut = pictures.last {
+            let b = CAKeyframeAnimation(keyPath: "contents")
+            b.values = [shut, pictures[0], shut, pictures[0]]; b.calculationMode = .discrete; b.duration = m.seconds
+            // Two animations of the same picture do not mix, so the loop waits until the blink is over.
+            if let loop = picture.animation(forKey: "loop")?.mutableCopy() as? CAAnimation {
+                loop.beginTime = picture.convertTime(CACurrentMediaTime(), from: nil) + m.seconds
+                picture.add(loop, forKey: "loop")
+            }
+            picture.add(b, forKey: "blink")
+        }
+    }
+    /// The picture as it moves right now, for tests.
+    var live: CGImage? {
+        guard let p = layer?.presentation(), let g = CGContext(data: nil, width: Int(bounds.width) * 2, height: Int(bounds.height) * 2, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        g.scaleBy(x: 2, y: 2); p.render(in: g)
+        return g.makeImage()
     }
 
     override func accessibilityPerformPress() -> Bool { pet?.boop(); return true }
@@ -260,7 +313,12 @@ final class PetView: NSView {
         if dragging { pet?.moved(to: CGPoint(x: m.x - grab.x, y: m.y - grab.y)) }
     }
     override func mouseUp(with event: NSEvent) {
-        if dragging { pet?.dropped() } else if grab != nil { pet?.boop() }
+        if dragging { pet?.dropped() }
+        else if grab != nil {
+            // The first click of a double click has already made Pip react.
+            if event.clickCount == 2 { pet?.openWindow() }
+            else if event.clickCount < 2 { let p = convert(event.locationInWindow, from: nil); pet?.boop(Touch.spot(p, hat: worn)) }
+        }
         grab = nil
     }
     override func menu(for event: NSEvent) -> NSMenu? { pet?.menu }
@@ -268,17 +326,22 @@ final class PetView: NSView {
 
 private struct Bubble: View {
     var say: Pet.Say, act: () -> Void
+    /// As wide as the words, up to where they go on in the next line.
+    private var width: CGFloat {
+        let plain = NSFont.systemFont(ofSize: 13), font = plain.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 13) } ?? plain
+        return min(200, ceil((say.text as NSString).size(withAttributes: [.font: font]).width) + 2)
+    }
     var body: some View {
         VStack(spacing: 6) {
             VStack(spacing: 1) {
                 if let t = say.title { HStack(spacing: 5) { if let p = say.session?.provider { Badge(provider: p, size: 17) }; Text(t).font(.pip(13, .bold)).lineLimit(1) } }
-                Text(say.text).font(.pip(13)).lineLimit(2)
+                Text(say.text).font(.pip(13)).lineLimit(3).frame(width: width).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.center)
             if let b = say.button { Pill(b, hot: b == "Show me", action: act) }
         }
         .foregroundStyle(Look.ink).padding(.horizontal, 14).padding(.vertical, 10)
-        .frame(maxWidth: 220).fixedSize()
+        .frame(maxWidth: 240).fixedSize()
         .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Look.line))
         .padding(4)
