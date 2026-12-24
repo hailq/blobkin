@@ -2,6 +2,20 @@
 
 A small menu bar friend for the Mac that watches your Claude Code and Codex sessions. Blobkin is the app, and Pip is the blob who lives in it, until you pick another name or turn it into a cat or a robot.
 
+![Blobkin as a blob, a cat and a robot, in sun, rain and snow](docs/blobkin.png)
+
+## Install
+
+1. Download the `.dmg` from the [latest release](https://github.com/hailq/blobkin/releases/latest). It needs macOS 14 or newer and works on Apple silicon and Intel.
+2. Open it and drag Blobkin into Applications.
+3. Start Blobkin and look for the blob in the menu bar.
+
+It is signed and checked by Apple. There are no automatic updates yet: to update, download the new version and replace the old one.
+
+To remove it, first switch off the Claude helper in Settings, then delete the app.
+
+## What it does
+
 - Pip's face shows what is going on: calm, working, needs you, finished, low on cookies, out of cookies.
 - Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week. Claude is pink, Codex violet.
 - Outfits: blob, cat or robot, five colors, a name, and hats that arrive with the days you spend together, never with tokens.
@@ -34,8 +48,8 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
 
 ## Release for other people
 
-    scripts/release.sh 0.1 --no-send   # build and sign build/Blobkin-0.1.dmg, to try it
-    scripts/release.sh 0.1             # the same, then have Apple check it (notarization)
+    scripts/release.sh 0.6 --no-send   # build and sign build/Blobkin-0.6.dmg, to try it
+    scripts/release.sh 0.6             # the same, then have Apple check it (notarization)
 
 It needs a "Developer ID Application" certificate in the keychain and one sign-in for Apple's notary service, explained at the top of the script. The name on the certificate is what people see as the developer.
 
@@ -47,12 +61,11 @@ It needs a "Developer ID Application" certificate in the keychain and one sign-i
 | Codex limits | the same Codex files |
 | Questions and Claude limits | `~/Library/Application Support/Blobkin` (Blobkin's helper), or `~/.ai-cockpit` on a Mac with AI Cockpit |
 
-## Before other people can use it
-
-- Open-Meteo is free for non-commercial use only. A paid Blobkin would need their paid plan.
-- The first release checked by Apple (see below), tried on a Mac that never had AI Cockpit.
+Open-Meteo is free for non-commercial use only. A paid version of Blobkin would need their paid plan.
 
 `Sources/BlobkinCore` reads the data and adds or removes the helper. `Sources/BlobkinNotes` and `Sources/blobkin-helper` are the helper itself. `Sources/Blobkin` is the drawing, the window and the menu bar.
+
+Blobkin is an independent project. It is not made or endorsed by Anthropic, OpenAI or Open-Meteo. Claude and Codex are names of their owners' products.
 
 ## License
 
