@@ -30,7 +30,18 @@ enum Demo {
         func save(_ image: NSBitmapImageRep, _ name: String) { try? image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + "/" + name + ".png")) }
         func rep(_ image: NSImage) -> NSBitmapImageRep { NSBitmapImageRep(data: image.tiffRepresentation!)! }
         let icon = ImageRenderer(content: AppIcon()); save(rep(icon.nsImage!), "icon")
-        for m in Mood.allCases { save(rep(Blob(mood: m, coat: .mint, tiny: true).image(CGSize(width: 24, height: 19), scale: 2)), "bar-\(m)") }
+        for f in Friend.allCases { for m in Mood.allCases { save(rep(Blob(friend: f, mood: m, coat: .mint, tiny: true).image(CGSize(width: 24, height: 19), scale: 2)), "bar-\(f)-\(m)") } }
+        // Everyone in every mood, hat and kind of weather on one sheet.
+        let sheet = ImageRenderer(content: Canvas { g, _ in
+            for (row, f) in Friend.allCases.enumerated() {
+                func put(_ y: Int, _ x: Int, _ b: Blob, bar: Bool = false) { b.draw(g, in: CGRect(x: x * 150 + (bar ? 50 : 5), y: (row * 3 + y) * 140 + (bar ? 60 : 5), width: bar ? 24 : 140, height: bar ? 19 : 130)) }
+                for (x, m) in Mood.allCases.enumerated() { put(0, x, Blob(friend: f, mood: m, coat: .mint, time: 0.6, blink: false)); put(0, x + 6, Blob(friend: f, mood: m, coat: .mint, tiny: true), bar: true) }
+                for (x, h) in Hat.allCases.enumerated() { put(1, x, Blob(friend: f, mood: .happy, coat: .pink, hat: h)); put(1, x + 6, Blob(friend: f, mood: .focus, coat: .butter, hat: h)) }
+                for (x, k) in Weather.Kind.allCases.enumerated() { for (i, aqi) in [40, 170].enumerated() { put(2, x * 2 + i, Blob(friend: f, mood: i == 0 ? .happy : .wave, coat: .sky, weather: Weather(kind: k, celsius: 9, day: true, at: Date(), air: Air(aqi: aqi, at: Date())))) } }
+                put(2, 8, Blob(friend: f, mood: .cheer, coat: .lilac, hat: .crown, weather: Weather(kind: .rain, celsius: 9, day: true, at: Date())))
+            }
+        }.frame(width: 1800, height: 1260).background(Color(0xe9e4f0)))
+        save(rep(sheet.nsImage!), "friends")
         for (m, page, dark) in Mood.allCases.map({ ($0, Page.home, false) }) + [(.focus, .tokens, false), (.focus, .settings, false), (.happy, .outfits, false), (.wave, .home, true), (.focus, .tokens, true)] {
             let host = NSHostingView(rootView: BlobkinWindow(store: Store(demo: snapshot(m)), page: page, still: true))
             let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: BlobkinWindow.size), styleMask: .borderless, backing: .buffered, defer: false)

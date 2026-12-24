@@ -7,7 +7,7 @@ import UserNotifications
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let askedNotify = "askedNotify", askedHelper = "askedHelper"
-    static let hat = "hat", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY"
+    static let friend = "friend", hat = "hat", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY"
     /// The step of the first run, past the last one when it is over.
     static let welcome = "welcome"
 }

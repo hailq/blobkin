@@ -105,10 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateIcon() {
         let coat = Coat(rawValue: UserDefaults.standard.string(forKey: Key.coat) ?? "") ?? .mint, mood = store.mood, waiting = store.waiting
-        let look = "\(coat) \(mood) \(waiting)"
+        let look = "\(Friend.chosen) \(coat) \(mood) \(waiting)"
         guard look != shown, let button = item.button else { return }
         shown = look
-        button.image = Blob(mood: mood, coat: coat, tiny: true).image(CGSize(width: 24, height: 19))
+        button.image = Blob(friend: .chosen, mood: mood, coat: coat, tiny: true).image(CGSize(width: 24, height: 19))
         button.title = waiting > 0 ? " \(waiting)" : ""
         button.setAccessibilityLabel(waiting > 0 ? "Blobkin, \(waiting) waiting" : "Blobkin, \(mood.rawValue)")
     }

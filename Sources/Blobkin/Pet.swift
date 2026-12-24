@@ -10,6 +10,7 @@ struct LivePip: View {
     var booped: Date?, moving = true, fps = 30.0
     /// Free space above, so a hat is not cut off in a jump.
     var headroom: CGFloat = 0
+    @AppStorage(Key.friend) private var friend = Friend.blob
     @AppStorage(Key.coat) private var coat = Coat.mint
     @AppStorage(Key.hat) private var hat = Hat.none
     @AppStorage(Key.quiet) private var quiet = false
@@ -20,7 +21,7 @@ struct LivePip: View {
         TimelineView(.animation(minimumInterval: 1 / fps, paused: !moving)) { time in
             Canvas { g, s in
                 let hop = booped.map { min(1, time.date.timeIntervalSince($0) / 0.5) } ?? 1
-                Blob(mood: store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0, hat: hat, weather: sky.now)
+                Blob(friend: friend, mood: store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0, hat: hat, weather: sky.now)
                     .draw(g, in: CGRect(x: 0, y: headroom, width: s.width, height: s.height - headroom))
             }
         }
@@ -101,7 +102,7 @@ final class Pet: NSObject {
 
     private func paint() {
         let u = UserDefaults.standard
-        let blob = Blob(mood: store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none, weather: store.sky.now)
+        let blob = Blob(friend: .chosen, mood: store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none, weather: store.sky.now)
         view?.show(blob, moving: lively && seen && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
     }
 
@@ -202,7 +203,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.mood) \(blob.coat) \(blob.hat) \(blob.weather?.kind.rawValue ?? "") \(blob.weather?.day == true) \(blob.weather?.air?.mask == true) \(moving) \(scale)"
+        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.weather?.kind.rawValue ?? "") \(blob.weather?.day == true) \(blob.weather?.air?.mask == true) \(moving) \(scale)"
         guard new != look else { return }
         look = new
         // One loop per mood. Most go up and come back the same way, so half of it is enough.

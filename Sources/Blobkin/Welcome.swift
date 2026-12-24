@@ -10,6 +10,7 @@ struct Welcome: View {
     @ObservedObject var store: Store
     @Binding var step: Int
     @AppStorage(Key.coat) private var coat = Coat.mint
+    @AppStorage(Key.friend) private var friend = Friend.blob
     @AppStorage(Key.quiet) private var quiet = false
     @AppStorage(Key.notify) private var notify = false
     @AppStorage(Key.pet) private var pet = false
@@ -32,7 +33,7 @@ struct Welcome: View {
             ZStack {
                 Canvas { g, s in Scene(night: false).draw(g, s) }
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { time in
-                    Canvas { g, s in Blob(mood: mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, in: CGRect(origin: .zero, size: s)) }
+                    Canvas { g, s in Blob(friend: friend, mood: mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, in: CGRect(origin: .zero, size: s)) }
                 }
                 .frame(width: 168, height: 160).padding(.top, 8).accessibilityHidden(true)
             }
@@ -66,7 +67,8 @@ struct Welcome: View {
 
     private var meet: some View {
         VStack(spacing: 14) {
-            Text("What’s my name, and my color?").font(.pip(13, .semibold))
+            Text("Who am I, and what’s my name?").font(.pip(13, .semibold))
+            FriendPicker(store: store)
             NameField().frame(width: 180)
             HStack(spacing: 8) { CoatPicker(store: store, size: 30) }
         }

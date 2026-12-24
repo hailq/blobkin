@@ -46,7 +46,7 @@ enum Hat: String, CaseIterable, Identifiable {
 
 /// Things Pip puts on because of the weather.
 enum Gear {
-    static func draw(_ w: Weather, mood: Mood, _ g: GraphicsContext) {
+    static func draw(_ w: Weather, friend: Friend, mood: Mood, _ g: GraphicsContext) {
         func fill(_ d: String, _ c: UInt32) { g.fill(Path(svg: d), with: .color(Color(c))) }
         switch w.kind {
         case .rain:
@@ -57,6 +57,8 @@ enum Gear {
             fill("M126 160L132 190H152L144 156Z", 0xc94e70)
             fill("M36 142Q100 172 164 142L166 158Q100 188 34 158Z", 0xef6f8f)
         case .sun where w.day && mood == .happy:
+            // Dark glasses would vanish on the robot's dark face.
+            if friend == .robot { g.stroke(Path(svg: "M50 100H150"), with: .color(Color(0xffd166)), lineWidth: 5); for x: CGFloat in [55, 105] { g.stroke(Path(roundedRect: CGRect(x: x, y: 88, width: 40, height: 27), cornerRadius: 12), with: .color(Color(0xffd166)), lineWidth: 5) } }
             for x: CGFloat in [55, 105] { g.fill(Path(roundedRect: CGRect(x: x, y: 88, width: 40, height: 27), cornerRadius: 12), with: .color(Color(0x3a1c38))) }
             fill("M92 94H108V100H92Z", 0x3a1c38)
             g.stroke(Path(svg: "M63 95L73 92M113 95L123 92"), with: .color(.white), style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -88,6 +90,7 @@ struct Outfits: View {
     @ObservedObject var store: Store
     @AppStorage(Key.coat) private var coat = Coat.mint
     @AppStorage(Key.hat) private var hat = Hat.none
+    @AppStorage(Key.friend) private var friend = Friend.blob
 
     var body: some View {
         let days = Together.days
@@ -98,6 +101,7 @@ struct Outfits: View {
                     Spacer()
                     CoatPicker(store: store)
                 }
+                FriendPicker(store: store)
                 Text("\(days == 1 ? "Our first day together" : "\(days) days together"). New hats come with days, never with tokens.")
                     .font(.pip(12)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
@@ -105,7 +109,7 @@ struct Outfits: View {
                         let locked = h.day > days
                         Button { hat = h } label: {
                             VStack(spacing: 1) {
-                                Canvas { g, s in Blob(mood: .happy, coat: coat, hat: h).draw(g, in: CGRect(origin: .zero, size: s)) }.frame(height: 78).opacity(locked ? 0.35 : 1)
+                                Canvas { g, s in Blob(friend: friend, mood: .happy, coat: coat, hat: h).draw(g, in: CGRect(origin: .zero, size: s)) }.frame(height: 78).opacity(locked ? 0.35 : 1)
                                 Text(h.title).font(.pip(12, .semibold))
                                 Text(locked ? "In \(h.day - days) day\(h.day - days == 1 ? "" : "s")" : hat == h ? "Wearing it" : " ").font(.pip(11)).foregroundStyle(Look.soft)
                             }
@@ -119,5 +123,28 @@ struct Outfits: View {
             .padding(12)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+/// Blob, cat or robot. The name, color and hat stay the same.
+struct FriendPicker: View {
+    @ObservedObject var store: Store
+    @AppStorage(Key.friend) private var friend = Friend.blob
+    @AppStorage(Key.coat) private var coat = Coat.mint
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Friend.allCases) { f in
+                Button { friend = f; store.onChange() } label: {
+                    VStack(spacing: 1) {
+                        Canvas { g, s in Blob(friend: f, mood: .happy, coat: coat).draw(g, in: CGRect(origin: .zero, size: s)) }.frame(height: 66)
+                        Text(f.title).font(.pip(12, .semibold))
+                    }
+                    .padding(.vertical, 6).frame(maxWidth: .infinity).background(Look.tile, in: RoundedRectangle(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(friend == f ? Look.hot : .clear, lineWidth: 2.5)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel(f.title).accessibilityAddTraits(friend == f ? .isSelected : [])
+            }
+        }
     }
 }

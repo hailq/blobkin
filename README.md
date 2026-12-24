@@ -1,10 +1,10 @@
 # Blobkin
 
-A small menu bar friend for the Mac that watches your Claude Code and Codex sessions. Blobkin is the app, and Pip is the blob who lives in it, until you pick another name.
+A small menu bar friend for the Mac that watches your Claude Code and Codex sessions. Blobkin is the app, and Pip is the blob who lives in it, until you pick another name or turn it into a cat or a robot.
 
 - Pip's face shows what is going on: calm, working, needs you, finished, low on cookies, out of cookies.
 - Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week. Claude is pink with chocolate chip cookies, Codex violet with blueberry ones.
-- Outfits: five colors, a name, and hats that arrive with the days you spend together, never with tokens.
+- Outfits: blob, cat or robot, five colors, a name, and hats that arrive with the days you spend together, never with tokens.
 - Weather and air quality, if you pick a city: rain, snow and night around Pip, with an umbrella, a scarf or sunglasses to match, and a mask when the air is unhealthy (US index above 150).
 - Desktop pet, if you switch it on: drag it, click it for a boop, right-click for its menu. It tells you when a session needs you.
 - It can send a notification when a session needs you.
@@ -28,7 +28,7 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
     swift test
     swift run Blobkin --demo wave     # made-up data: happy, focus, wave, cheer, hungry, nap
     defaults delete io.github.hailq.blobkin   # start over with the first run (quit Blobkin before)
-    swift run Blobkin --demo cheer --weather snow --air 160 --days 30 -hat wizard -pet YES   # weather: sun, cloud, rain, snow, also rain-night
+    swift run Blobkin --demo cheer --weather snow --air 160 --days 30 -hat wizard -friend cat -pet YES   # weather: sun, cloud, rain, snow, also rain-night
     swift run Blobkin --demo wave -pet YES --watch-pet   # does the desktop pet move and answer a click?
     swift run Blobkin --dump          # what Blobkin sees, as JSON
 

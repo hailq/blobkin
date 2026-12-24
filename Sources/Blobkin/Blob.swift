@@ -40,8 +40,27 @@ enum Coat: String, CaseIterable, Identifiable {
     var light: Color { Color([.mint: 0xa6ecd0, .pink: 0xffc9d6, .lilac: 0xd9cfff, .butter: 0xffe7a6, .sky: 0xc0e3ff][self]!) }
 }
 
+/// Who Pip is. They share the moods, colors, hats and weather clothes.
+enum Friend: String, CaseIterable, Identifiable {
+    case blob, cat, robot
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var outline: String {
+        [.blob: "M100 34C146 34 172 74 172 118C172 160 146 178 100 178C54 178 28 160 28 118C28 74 54 34 100 34Z",
+         .cat: "M100 46C146 46 170 80 170 120C170 162 144 178 100 178C56 178 30 162 30 120C30 80 54 46 100 46Z",
+         .robot: "M62 44H138Q168 44 168 74V146Q168 178 136 178H64Q32 178 32 146V74Q32 44 62 44Z"][self]!
+    }
+    /// The part of the drawing that fills the menu bar.
+    var tinyBox: CGRect {
+        [.blob: CGRect(x: 4, y: 28, width: 192, height: 154), .cat: CGRect(x: 2, y: 18, width: 200, height: 164), .robot: CGRect(x: 4, y: 10, width: 192, height: 172)][self]!
+    }
+    /// The one chosen in Outfits.
+    static var chosen: Friend { Friend(rawValue: UserDefaults.standard.string(forKey: Key.friend) ?? "") ?? .blob }
+}
+
 /// Draws Pip. `time` moves the animation; nil gives a still picture.
 struct Blob {
+    var friend = Friend.blob
     var mood: Mood, coat: Coat, time: Double? = nil, hop: Double = 0
     /// Menu bar size: bolder features, no small details.
     var tiny = false
@@ -50,14 +69,13 @@ struct Blob {
     var blink: Bool? = nil
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
-    static let tinyBox = CGRect(x: 4, y: 28, width: 192, height: 154)
 
     func draw(_ context: GraphicsContext, in rect: CGRect) {
-        let box = tiny ? Self.tinyBox : Self.box, k = min(rect.width / box.width, rect.height / box.height)
+        let box = tiny ? friend.tinyBox : Self.box, k = min(rect.width / box.width, rect.height / box.height)
         var g = context
         g.translateBy(x: rect.midX - box.midX * k, y: rect.midY - box.midY * k)
         g.scaleBy(x: k, y: k)
-        let ink = Color(0x3a1c38), bold: CGFloat = tiny ? 1.7 : 1
+        let ink = Color(0x3a1c38), robot = friend == .robot, face = robot ? Color(0xc9fff0) : ink, bold: CGFloat = tiny ? 1.7 : 1
         func wave(_ seconds: Double) -> Double { time.map { (1 - cos($0 * 2 * .pi / seconds)) / 2 } ?? 0 }
         func line(_ c: GraphicsContext, _ d: String, _ color: Color, _ w: CGFloat) {
             c.stroke(Path(svg: d), with: .color(color), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
@@ -96,7 +114,16 @@ struct Blob {
         }
         if [.happy, .hungry].contains(mood) { arm(a, 38, 130, 18, 152); arm(a, 162, 130, 182, 152) }
 
-        let body = Path(svg: "M100 34C146 34 172 74 172 118C172 160 146 178 100 178C54 178 28 160 28 118C28 74 54 34 100 34Z")
+        if friend == .cat {
+            var tail = a
+            if mood != .nap { tail.translateBy(x: 160, y: 160); tail.rotate(by: .degrees(10 * wave(mood == .cheer ? 0.9 : 2.4) - 4)); tail.translateBy(x: -160, y: -160) }
+            line(tail, "M152 162Q200 160 188 116", coat.shade, 16)
+            for (d, color) in [("M40 84L42 26L84 54Z", coat.body), ("M160 84L158 26L116 54Z", coat.shade)] { a.fill(Path(svg: d), with: .color(color)); line(a, d, color, 10) }
+            if !tiny { a.fill(Path(svg: "M50 66L51 42L68 54Z"), with: .color(Color(0xffb3c4))) }
+        }
+        if robot, hat == .none || hat == .flower { line(a, "M100 46V24", coat.shade, 7 * bold); oval(a, 100, 20, 10, 10, Color(0xff7a9c)) }
+
+        let body = Path(svg: friend.outline)
         a.fill(body, with: .color(coat.body))
         a.drawLayer { c in
             c.clip(to: body)
@@ -112,31 +139,33 @@ struct Blob {
         }
         if mood == .cheer { arm(a, 40, 118, 14, 68); arm(a, 160, 118, 186, 68) }
 
-        if !tiny { for x: CGFloat in [56, 144] { oval(a, x, 122, 10, 7, Color(0xff7a9c).opacity(0.55)) } }
+        if robot { a.fill(Path(roundedRect: CGRect(x: 46, y: 72, width: 108, height: 74), cornerRadius: 24), with: .color(ink)) }
+        if friend == .cat, !tiny { line(a, "M40 112l-22-5M40 124l-22 3M160 112l22-5M160 124l22 3", ink, 3) }
+        if !tiny, !robot { for x: CGFloat in [56, 144] { oval(a, x, 122, 10, 7, Color(0xff7a9c).opacity(0.55)) } }
         var eyes = a
         if blink ?? (time.map { $0.truncatingRemainder(dividingBy: 4.6) < 0.14 } ?? false) { eyes.translateBy(x: 0, y: 104); eyes.scaleBy(x: 1, y: 0.1); eyes.translateBy(x: 0, y: -104) }
         func open(_ y: CGFloat, _ r: CGFloat) {
-            for x: CGFloat in [76, 124] { oval(eyes, x, y, r * (tiny ? 1.35 : 1), r * (tiny ? 1.35 : 1), ink); if !tiny { oval(eyes, x - 3, y - 3, 3, 3, .white) } }
+            for x: CGFloat in [76, 124] { oval(eyes, x, y, r * (tiny ? 1.35 : 1), r * (tiny ? 1.35 : 1), face); if !tiny { oval(eyes, x - 3, y - 3, 3, 3, robot ? ink : .white) } }
         }
-        func arcs(_ s: Int) { for x in [66, 114] { line(a, "M\(x) 104q10 \(s) 20 0", ink, 6 * bold) } }
+        func arcs(_ s: Int) { for x in [66, 114] { line(a, "M\(x) 104q10 \(s) 20 0", face, 6 * bold) } }
         switch mood {
-        case .happy: open(102, 9); line(a, "M88 119q12 12 24 0", ink, 5.5 * bold)
+        case .happy: open(102, 9); line(a, "M88 119q12 12 24 0", face, 5.5 * bold)
         case .focus:
             open(106, tiny ? 5 : 7)
-            for x: CGFloat in [76, 124] { a.stroke(Path(ellipseIn: CGRect(x: x - 18, y: 86, width: 36, height: 36)), with: .color(ink), lineWidth: 5 * bold) }
-            line(a, "M94 101q6-4 12 0", ink, 5 * bold)
-            if !tiny { line(a, "M95 130h10", ink, 5.5) }
+            for x: CGFloat in [76, 124] { a.stroke(Path(ellipseIn: CGRect(x: x - 18, y: 86, width: 36, height: 36)), with: .color(robot ? Color(0xffd166) : ink), lineWidth: 5 * bold) }
+            line(a, "M94 101q6-4 12 0", robot ? Color(0xffd166) : ink, 5 * bold)
+            if !tiny { line(a, "M95 130h10", face, 5.5) }
             a.fill(Path(svg: "M54 134H146L152 180H48Z"), with: .color(Color(0xfff3ec)))
             a.fill(Path(svg: "M118 134H146L152 180H124Z"), with: .color(Color(0xecd3cf)))
             oval(a, 100, 157, 6, 6, Color(0xff9db5)); oval(a, 50, 168, 13, 10, coat.body); oval(a, 150, 168, 13, 10, coat.shade)
-        case .wave: open(98, 10); oval(a, 100, 124, 9, 10, ink)
-        case .cheer: arcs(-15); a.fill(Path(svg: "M84 114h32q-3 20-16 20q-13 0-16-20Z"), with: .color(ink))
+        case .wave: open(98, 10); oval(a, 100, 124, 9, 10, face)
+        case .cheer: arcs(-15); a.fill(Path(svg: "M84 114h32q-3 20-16 20q-13 0-16-20Z"), with: .color(face))
         case .hungry:
-            open(102, 9); line(a, "M86 124q5-7 10 0q5 7 10 0q5-7 8-2", ink, 5.5 * bold)
+            open(102, 9); line(a, "M86 124q5-7 10 0q5 7 10 0q5-7 8-2", face, 5.5 * bold)
             a.fill(Path(svg: "M150 58q14 18 0 22q-14-4 0-22Z"), with: .color(Color(0x6fb6f2)))
-        case .nap: arcs(10); line(a, "M95 124q5 5 10 0", ink, 5.5 * bold)
+        case .nap: arcs(10); line(a, "M95 124q5 5 10 0", face, 5.5 * bold)
         }
-        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, mood: mood, a) } }
+        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: mood, a) } }
     }
 
     @MainActor func image(_ size: CGSize, scale: CGFloat = 2, headroom: CGFloat = 0) -> NSImage {
