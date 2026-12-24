@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blobkin: a menu bar friend for Claude Code and Codex</title>
+<meta name="description" content="A small blob in your Mac's menu bar. It waves when Claude Code or Codex needs you and shows how much of your limits is left. Free and open source.">
+<meta property="og:title" content="Blobkin">
+<meta property="og:description" content="A small blob in your Mac's menu bar that watches your Claude Code and Codex sessions.">
+<meta property="og:image" content="https://hailq.github.io/blobkin/share.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--ink:#3a1c38;--soft:#6f4a69;--page:#fff8f3;--tile:#fbe9e1;--card:#fff8f3;--hot:#b43a5f;--on-hot:#fff8f3;--line:#e0b5a8;
+  --sky1:#ffb9a8;--sky2:#ffe7c2;--hill1:#f79db0;--hill2:#ec7f9d;--sun:#ffd166}
+@media (prefers-color-scheme:dark){:root{--ink:#fdeef0;--soft:#d3b7cf;--page:#2d1f38;--tile:#46305a;--card:#2d1f38;--hot:#ff9db5;--on-hot:#3a1c38;--line:#7a5d8c;
+  --sky1:#3b2a6b;--sky2:#7d5294;--hill1:#5d4486;--hill2:#46336f;--sun:#fff1c9}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:400 18px/1.55 ui-rounded,"SF Pro Rounded",Nunito,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3,p,ul,ol{margin:0}
+h1,h2{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;font-weight:800}
+h1{font-size:clamp(2.6rem,6.2vw,4.6rem)}
+h2{font-size:clamp(1.9rem,3.8vw,2.8rem)}
+h3{font-size:1.15rem;font-weight:700}
+p{text-wrap:pretty}
+a{color:inherit;text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px;border-radius:8px}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+svg{display:block;overflow:visible}
+
+.top{position:absolute;inset:0 0 auto;z-index:3}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:76px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem;text-decoration:none}
+.brand img{width:36px;height:36px}
+.top nav{display:flex;gap:24px;font-weight:600;font-size:1rem}
+.top nav a{text-decoration:none;padding:8px 0}
+.top nav a:hover{text-decoration:underline}
+
+.hero{position:relative;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));isolation:isolate}
+.hero .sun{position:absolute;right:7%;top:110px;width:110px;height:110px;border-radius:50%;background:var(--sun);z-index:-2}
+.hills{position:absolute;inset:auto 0 0;width:100%;height:44%;z-index:-1}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;min-height:min(780px,100svh);align-items:center;padding:110px 0 60px}
+.hero p.lead{font-size:1.25rem;max-width:30em;margin:22px 0 30px}
+.get{display:inline-flex;align-items:center;min-height:58px;padding:0 30px;border-radius:29px;background:var(--hot);color:var(--on-hot);font-weight:700;font-size:1.15rem;text-decoration:none;transition:transform .15s}
+.get:hover{transform:translateY(-2px)}.get:active{transform:scale(.98)}
+.fine{margin-top:14px;font-size:.98rem;max-width:32em}
+.stage{position:relative;align-self:end;display:grid;justify-items:center;padding-top:78px}
+.stage button{all:unset;cursor:pointer;width:min(400px,78vw);-webkit-tap-highlight-color:transparent}
+.stage button:focus-visible{outline:3px solid var(--hot);border-radius:40px}
+.say{position:absolute;top:0;left:50%;translate:-50%;width:max-content;max-width:min(300px,86vw);background:var(--card);border-radius:22px;padding:13px 20px;line-height:1.35}
+.say::after{content:"";position:absolute;bottom:-8px;left:50%;width:18px;height:18px;margin-left:-9px;background:var(--card);rotate:45deg;border-radius:4px}
+.say b{display:block;font-size:1.15rem}.say span{color:var(--soft);font-size:1rem}
+
+section{padding:clamp(64px,9vw,112px) 0}
+.intro{max-width:34em;margin-top:14px;color:var(--soft)}
+.faces{list-style:none;padding:0;margin-top:44px;display:grid;grid-template-columns:repeat(3,1fr);gap:40px 28px}
+.faces li{display:grid;grid-template-columns:112px 1fr;gap:16px;align-items:center}
+.faces p{color:var(--soft);font-size:1rem;line-height:1.45}
+
+.windows{background:var(--tile)}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:44px}
+.row figure{margin:0}
+.row img{width:100%;height:auto;display:block;border-radius:9%/5.5%;}
+.row figcaption{margin-top:16px;color:var(--soft);font-size:1rem;line-height:1.45}
+.row figcaption b{color:var(--ink);display:block;font-size:1.1rem}
+
+.play{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.scene{position:relative;overflow:hidden;border-radius:36px;aspect-ratio:1/.86;isolation:isolate;transition:background-color .5s}
+.scene>svg.land{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.scene .me{position:absolute;left:50%;bottom:4%;width:64%;translate:-50%}
+fieldset{border:0;padding:0;margin:0 0 20px}
+legend{padding:0;font-weight:700;margin-bottom:9px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{font:inherit;font-size:1rem;font-weight:600;color:var(--ink);background:var(--tile);border:2.5px solid transparent;border-radius:16px;min-height:44px;padding:0 16px;cursor:pointer}
+.opts button[aria-pressed=true]{border-color:var(--hot)}
+.opts .dot{width:44px;padding:0;border-radius:50%;background:var(--c);background-clip:content-box;padding:5px}
+
+.quiet{background:var(--tile)}
+.quiet .wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px}
+.facts{display:grid;gap:26px;padding:0;list-style:none}
+.facts p{color:var(--soft)}
+.install .wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px;align-items:start}
+.steps{padding-left:1.4em;display:grid;gap:14px}
+.steps li::marker{font-weight:800;color:var(--hot)}
+.after{margin-top:26px;color:var(--soft)}
+code{font:.92em ui-monospace,Menlo,monospace;background:var(--tile);border-radius:6px;padding:.1em .35em}
+.quiet code{background:var(--page)}
+footer{padding:36px 0 48px;color:var(--soft);font-size:.98rem;border-top:1px solid var(--line)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-between}
+footer p{max-width:44em}
+
+@media (max-width:900px){
+  .hero .wrap{grid-template-columns:1fr;padding:104px 0 28px;gap:36px;min-height:0}
+  .stage button{width:min(290px,72vw)}
+  .hero .sun{width:72px;height:72px;top:84px;right:-12px}
+  .faces{grid-template-columns:1fr 1fr}
+  .play,.quiet .wrap,.install .wrap{grid-template-columns:1fr;gap:32px}
+  .row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-20px;padding-inline:20px;scroll-padding:20px;gap:18px}
+  .row figure{flex:0 0 min(300px,80vw);scroll-snap-align:start}
+}
+@media (max-width:620px){
+  body{font-size:17px}
+  .faces{grid-template-columns:1fr;gap:20px}.faces li{grid-template-columns:92px 1fr}
+  .top nav a:first-child{display:none}
+}
+
+@media (prefers-reduced-motion:no-preference){
+  .live .all{animation:bob 2.4s ease-in-out infinite;transform-origin:100px 178px}
+  .live .nap .all,.live.nap .all{animation:breathe 3.4s ease-in-out infinite}
+  .live .cheer .all{animation:jump .9s ease-in-out infinite}
+  .live .eyes{animation:blink 4.6s infinite;transform-origin:100px 104px}
+  .live .wavy{animation:wave .8s ease-in-out infinite alternate;transform-origin:160px 122px}
+  .live .tail{animation:tail 1.6s ease-in-out infinite alternate;transform-origin:160px 160px}
+  .live .zz{animation:zz 2.6s ease-in infinite}.live .zz+.zz{animation-delay:1.3s}
+  .hop{animation:hop .5s ease-out}
+  .drop{animation:rain var(--t) linear infinite;animation-delay:var(--d)}
+  .flake{animation:rain var(--t) linear infinite;animation-delay:var(--d)}
+}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes breathe{50%{transform:scale(1.04,.95)}}
+@keyframes jump{0%,100%{transform:none}50%{transform:translateY(-24px) scale(.97,1.04)}}
+@keyframes blink{0%,95%,100%{transform:none}97%{transform:scaleY(.1)}}
+@keyframes wave{from{transform:none}to{transform:rotate(24deg)}}
+@keyframes tail{from{transform:rotate(-5deg)}to{transform:rotate(8deg)}}
+@keyframes zz{0%{opacity:0;transform:translate(-6px,10px)}40%{opacity:1}100%{opacity:0;transform:translate(6px,-12px)}}
+@keyframes hop{40%{transform:translateY(-34px)}}
+@keyframes rain{from{transform:translateY(-120px)}to{transform:translateY(440px)}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#top"><img src="icon.png" alt="" width="36" height="36">Blobkin</a>
+  <nav aria-label="Main"><a href="#install">Install</a><a href="https://github.com/hailq/blobkin">GitHub</a></nav>
+</div></header>
+
+<main id="top">
+<div class="hero">
+  <div class="sun"></div>
+  <svg class="hills" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 48Q40 -10 100 50V100H0Z" fill="var(--hill1)"/><path d="M0 76Q42 46 100 66V100H0Z" fill="var(--hill2)"/></svg>
+  <div class="wrap">
+    <div>
+      <h1>The little blob that watches your AI work</h1>
+      <p class="lead">Blobkin lives in your Mac’s menu bar. It waves when Claude Code or Codex needs you, cheers when they finish, and shows your limits as cookies.</p>
+      <a class="get" href="https://github.com/hailq/blobkin/releases/download/v0.5/Blobkin-0.5.dmg">Download for Mac</a>
+      <p class="fine">Free and open source. Version 0.5, for macOS 14 or newer.</p>
+    </div>
+    <div class="stage">
+      <div class="say" id="say" aria-hidden="true"></div>
+      <button id="hero" class="live" aria-label="Boop Pip"></button>
+    </div>
+  </div>
+</div>
+
+<section><div class="wrap">
+  <h2>One look tells you</h2>
+  <p class="intro">This is Pip, the blob who lives in the app. You can see its face in the menu bar while you do something else.</p>
+  <ul class="faces" id="faces">
+    <li data-m="happy"><div><h3>All calm</h3><p>Nothing is running.</p></div></li>
+    <li data-m="focus"><div><h3>Working</h3><p>A session is busy and doesn’t need you.</p></div></li>
+    <li data-m="wave"><div><h3>Over here!</h3><p>Someone has a question. One click takes you there.</p></div></li>
+    <li data-m="cheer"><div><h3>Finished</h3><p>There is something ready to look at.</p></div></li>
+    <li data-m="peck"><div><h3>Getting hungry</h3><p>Your 5-hour limit is running low.</p></div></li>
+    <li data-m="nap"><div><h3>Asleep</h3><p>All out of cookies. Pip knows when they refill.</p></div></li>
+  </ul>
+</div></section>
+
+<section class="windows"><div class="wrap">
+  <h2>Click Pip for the rest</h2>
+  <p class="intro">Every session, both limits and this week’s tokens, in one small window.</p>
+  <div class="row">
+    <figure><img src="home.webp" width="680" height="1120" loading="lazy" alt="Blobkin’s window: sunny weather, a session called storefront that wants to run a command, and cookies for Claude and Codex"><figcaption><b>Questions come first</b>“Show me” brings the right app to the front.</figcaption></figure>
+    <figure><img src="rain.webp" width="680" height="1120" loading="lazy" alt="The same window in the rain, with a yellow cat holding an umbrella while two sessions work"><figcaption><b>Limits you can count</b>Ten cookies are your 5-hour limit. The bar below is your week.</figcaption></figure>
+    <figure><img src="outfits.webp" width="680" height="1120" loading="lazy" alt="The Outfits page with a blue robot, colors, and hats"><figcaption><b>Hats for good friends</b>New ones arrive with the days you spend together, never with tokens.</figcaption></figure>
+  </div>
+</div></section>
+
+<section><div class="wrap play">
+  <div class="scene live" id="scene" role="img" aria-label="Pip, dressed the way you chose"></div>
+  <div>
+    <h2>Dress up your Pip</h2>
+    <p class="intro" style="margin-bottom:28px">Pick a city in the app, and the scenery follows its real weather and air. Try it here.</p>
+    <fieldset><legend>Who</legend><div class="opts" data-k="char"><button data-v="blob">Blob</button><button data-v="cat">Cat</button><button data-v="robot">Robot</button></div></fieldset>
+    <fieldset><legend>Color</legend><div class="opts" data-k="color" id="colors"></div></fieldset>
+    <fieldset><legend>Hat</legend><div class="opts" data-k="hat"><button data-v="none">None</button><button data-v="flower">Flower</button><button data-v="beanie">Beanie</button><button data-v="party">Party hat</button><button data-v="crown">Crown</button><button data-v="wizard">Wizard</button></div></fieldset>
+    <fieldset><legend>Weather</legend><div class="opts" data-k="weather"><button data-v="sun">Sunny</button><button data-v="gray">Gray</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button><button data-v="smog">Bad air</button></div></fieldset>
+  </div>
+</div></section>
+
+<section class="quiet"><div class="wrap">
+  <h2>What it reads, and what it doesn’t</h2>
+  <ul class="facts">
+    <li><h3>Your sessions stay on your Mac</h3><p>Blobkin reads the files Claude Code and Codex already keep there. It has no account, no server and no tracking.</p></li>
+    <li><h3>It goes online only for weather</h3><p>And only after you pick a city. <a href="https://open-meteo.com">Open-Meteo</a> gets the name you type and the city’s rough position.</p></li>
+    <li><h3>The Claude helper is your choice</h3><p>To hear questions and see Claude’s limits, Blobkin asks to add a few lines to Claude Code’s settings. It never notes what you or Claude write, and one switch takes it out again.</p></li>
+  </ul>
+</div></section>
+
+<section class="install" id="install"><div class="wrap">
+  <h2>Bring Pip home</h2>
+  <div>
+    <ol class="steps">
+      <li><a href="https://github.com/hailq/blobkin/releases/download/v0.5/Blobkin-0.5.dmg">Download Blobkin</a> and open the file.</li>
+      <li>Drag Blobkin into Applications.</li>
+      <li>Start it, and look for Pip in the menu bar.</li>
+    </ol>
+    <p class="after">It works on Apple silicon and Intel, and it’s signed and checked by Apple. Claude’s limits appear after a Claude Code session in the terminal, because the desktop app doesn’t report them.</p>
+    <p class="after">There are no automatic updates yet. New versions are on <a href="https://github.com/hailq/blobkin/releases">GitHub</a>. To remove Blobkin, switch off the Claude helper in its Settings first, then delete the app.</p>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p>Blobkin is an independent project by Hai Luong. It is not made or endorsed by Anthropic or OpenAI.</p>
+  <p><a href="https://github.com/hailq/blobkin/blob/main/LICENSE">MIT license</a></p>
+</div></footer>
+
+<script>
+const COLORS={mint:['#6fd3ae','#46ad89','#a6ecd0'],pink:['#ff9db5','#e4708f','#ffc9d6'],lilac:['#b9a8f5','#8f7bdb','#d9cfff'],butter:['#ffd166','#e6a93a','#ffe7a6'],sky:['#8cc8f5','#5b9fd6','#c0e3ff']};
+let ids=0;
+// Pip, drawn with the same shapes as in the app.
+function pip(o={}){
+  const m=o.mood??'happy',ch=o.char??'blob',[b,d,l]=COLORS[o.color??'mint'],hat=o.hat??'none',w=o.weather??'',id='c'+ids++,k='#3a1c38',nap=m==='nap';
+  const body={blob:'M100 34C146 34 172 74 172 118C172 160 146 178 100 178S28 160 28 118C28 74 54 34 100 34Z',cat:'M100 46C146 46 170 80 170 120C170 162 144 178 100 178S30 162 30 120C30 80 54 46 100 46Z',robot:'M62 44H138Q168 44 168 74V146Q168 178 136 178H64Q32 178 32 146V74Q32 44 62 44Z'}[ch];
+  const back=ch==='cat'?`<path class="tail" d="M154 162Q200 160 190 118" stroke="${d}" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M40 84L42 26L84 54Z" fill="${b}" stroke="${b}" stroke-width="10" stroke-linejoin="round"/><path d="M160 84L158 26L116 54Z" fill="${d}" stroke="${d}" stroke-width="10" stroke-linejoin="round"/><path d="M50 66L51 42L68 54Z" fill="#ffb3c4"/>`:ch==='robot'&&(hat==='none'||hat==='flower')?`<path d="M100 46V22" stroke="${d}" stroke-width="7"/><circle cx="100" cy="17" r="10" fill="#ff7a9c"/>`:'';
+  const arm=(x1,y1,x2,y2,c='')=>`<path class="${c}" d="M${x1} ${y1}Q${(x1+x2)/2+(x2>100?8:-8)} ${(y1+y2)/2+8} ${x2} ${y2}" stroke="${x1<100?b:d}" stroke-width="17" stroke-linecap="round" fill="none"/>`;
+  const arms={wave:arm(38,130,18,150)+arm(160,122,188,72,'wavy'),cheer:arm(40,118,14,68)+arm(160,118,186,68),nap:'',focus:''}[m]??arm(38,130,18,152)+arm(162,130,182,152);
+  const face=ch==='robot'?`<rect x="48" y="72" width="104" height="72" rx="24" fill="#3a1c38"/>`:'',f=ch==='robot'?'#c9fff0':k;
+  const eye=(x,y=102,r=9)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/><circle cx="${x-3}" cy="${y-3}" r="3" fill="${ch==='robot'?'#3a1c38':'#fff'}"/>`,arc=(x,s)=>`<path d="M${x-10} 104q10 ${s} 20 0" stroke="${f}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  const mouth=p=>`<path d="${p}" stroke="${f}" stroke-width="5.5" fill="none" stroke-linecap="round"/>`;
+  const look={happy:`<g class="eyes">${eye(76)+eye(124)}</g>${mouth('M88 119q12 12 24 0')}`,focus:`<g class="eyes">${eye(76,106,7)+eye(124,106,7)}</g><g fill="none" stroke="${ch==='robot'?'#ffd166':k}" stroke-width="5"><circle cx="76" cy="104" r="18"/><circle cx="124" cy="104" r="18"/><path d="M94 101q6-4 12 0"/></g>${mouth('M95 130h10')}`,
+    wave:`<g class="eyes">${eye(76,98,10)+eye(124,98,10)}</g><ellipse cx="100" cy="123" rx="9" ry="10" fill="${f}"/>`,cheer:arc(76,-15)+arc(124,-15)+`<path d="M84 114h32q-3 20-16 20t-16-20Z" fill="${f}"/>`,peck:`<g class="eyes">${eye(76)+eye(124)}</g>${mouth('M86 124q5-7 10 0t10 0t8-2')}<path d="M150 58q14 18 0 22q-14-4 0-22Z" fill="#6fb6f2"/>`,nap:arc(76,10)+arc(124,10)+mouth('M95 124q5 5 10 0')}[m];
+  const blush=ch==='robot'?'':'<ellipse cx="56" cy="122" rx="10" ry="7" fill="#ff7a9c" opacity=".55"/><ellipse cx="144" cy="122" rx="10" ry="7" fill="#ff7a9c" opacity=".55"/>';
+  const whisk=ch==='cat'?`<path d="M40 112l-22-5M40 124l-22 3M160 112l22-5M160 124l22 3" stroke="${k}" stroke-width="3" stroke-linecap="round"/>`:'';
+  const H={flower:'<g transform="translate(142 50)"><g fill="#fff"><circle cy="-12" r="9"/><circle cx="11" cy="-4" r="9"/><circle cx="7" cy="9" r="9"/><circle cx="-7" cy="9" r="9"/><circle cx="-11" cy="-4" r="9"/></g><circle r="8" fill="#ffb52e"/></g>',beanie:'<path d="M48 60Q52 14 100 14T152 60Z" fill="#ef6f8f"/><path d="M118 17Q148 26 152 60H128Q130 34 118 17Z" fill="#c94e70"/><rect x="40" y="52" width="120" height="19" rx="9" fill="#fff3ec"/><circle cx="100" cy="13" r="12" fill="#fff3ec"/>',party:'<path d="M66 52L104 -8L136 50Q100 64 66 52Z" fill="#7f78dd"/><path d="M104 -8L136 50Q126 55 116 56Z" fill="#5f57bd"/><circle cx="92" cy="38" r="6" fill="#ffd166"/><circle cx="108" cy="20" r="5" fill="#ff9db5"/><circle cx="104" cy="-8" r="9" fill="#ffd166"/>',crown:'<path d="M58 52L54 12L80 32L100 4L120 32L146 12L142 52Q100 64 58 52Z" fill="#ffc53d" stroke="#e39a12" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="42" r="6" fill="#ef6f8f"/>',wizard:'<path d="M60 50Q86 20 92 -14Q118 4 140 50Z" fill="#4b5fc4"/><ellipse cx="100" cy="52" rx="68" ry="13" fill="#3a4aa6"/><path d="M100 18l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1Z" fill="#ffd166"/>'}[hat]??'';
+  const wear=w==='rain'?`<path d="M182 160V26" stroke="#7a4a68" stroke-width="6" stroke-linecap="round"/><path d="M84 30Q96 -26 160 -20T214 44Q198 30 182 40Q160 22 138 32Q112 18 84 30Z" fill="#ef6f8f"/><path d="M160 -20Q218 -14 214 44Q198 30 182 40Q186 0 160 -20Z" fill="#c94e70"/>`:w==='snow'?'<path d="M36 142Q100 172 164 142L166 158Q100 188 34 158Z" fill="#ef6f8f"/><path d="M126 160l6 30h20l-8-34Z" fill="#c94e70"/>':w==='sun'&&m==='happy'?`${ch==='robot'?'<g fill="none" stroke="#ffd166" stroke-width="5"><path d="M50 100h100"/><rect x="55" y="88" width="40" height="27" rx="12"/><rect x="105" y="88" width="40" height="27" rx="12"/></g>':''}<g fill="#3a1c38"><rect x="55" y="88" width="40" height="27" rx="12"/><rect x="105" y="88" width="40" height="27" rx="12"/><path d="M92 94h16v6H92z"/></g><path d="M63 95l10-3M113 95l10-3" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`:w==='smog'?'<path d="M31 108Q46 110 62 116M169 108Q154 110 138 116M36 146Q48 146 64 138M164 146Q152 146 136 138" stroke="#dcecf7" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M60 114Q100 104 140 114V132Q136 146 100 150Q64 146 60 132Z" fill="#f4fafe"/><path d="M124 110Q134 112 140 114V132Q138 142 116 148Q128 132 124 110Z" fill="#cfe3f1"/><path d="M72 124Q100 118 128 124M72 134Q100 130 128 134" stroke="#b9d3e6" stroke-width="2.5" fill="none" stroke-linecap="round"/>':'';
+  const lap=m==='focus'?`<path d="M54 134H146L152 180H48Z" fill="#fff3ec"/><path d="M118 134H146L152 180H124Z" fill="#ecd3cf"/><circle cx="100" cy="157" r="6" fill="#ff9db5"/><ellipse cx="50" cy="168" rx="13" ry="10" fill="${b}"/><ellipse cx="150" cy="168" rx="13" ry="10" fill="${d}"/>`:'';
+  const zz=nap?`<path class="zz" d="M158 40h16l-16 18h16" stroke="currentColor" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path class="zz" d="M182 12h13l-13 15h13" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'';
+  return `<svg class="${m}" viewBox="-10 -28 230 220" aria-hidden="true"><ellipse cx="100" cy="181" rx="66" ry="7" fill="#43203f" opacity=".16"/><g class="all"><g${nap?' transform="translate(-10 52) scale(1.1 .71)"':''}>${back}${m==='wave'||m==='cheer'?'':arms}<clipPath id="${id}"><path d="${body}"/></clipPath><path d="${body}" fill="${b}"/><g clip-path="url(#${id})"><path d="M126 20Q170 110 112 190H200V20Z" fill="${d}" opacity=".5"/><ellipse cx="68" cy="58" rx="20" ry="9" fill="${l}" transform="rotate(-28 68 58)"/></g>${m==='wave'||m==='cheer'?arms:''}${face}${blush}${whisk}${look}${H}${lap}${wear}</g></g>${zz}</svg>`;
+}
+const $=(s)=>document.querySelector(s), calm=matchMedia('(prefers-reduced-motion: reduce)');
+document.querySelectorAll('#faces li').forEach((li)=>{const d=document.createElement('div');d.className='live';d.innerHTML=pip({mood:li.dataset.m});li.prepend(d)});
+
+// Dress up. The Pip at the top wears the same things.
+const me={char:'blob',color:'mint',hat:'none',weather:'sun'};
+$('#colors').innerHTML=Object.entries(COLORS).map(([n,c])=>`<button class="dot" data-v="${n}" style="--c:${c[0]}" aria-label="${n[0].toUpperCase()+n.slice(1)}"></button>`).join('');
+const LAND={sun:['#6fc1f0','#fff0cf','#f79db0','#ec7f9d'],gray:['#8e97a5','#cdd1d7','#a5a4b1','#87869a'],rain:['#6d7a93','#b0b8c7','#8a8c9f','#6f7087'],snow:['#a3b9cf','#e3e8f0','#eef1f9','#dde3f1'],smog:['#b0a88a','#e0cda0','#cc9a94','#b57a76']};
+function land(w){
+  const [a,b,c,d]=LAND[w],cloud=(x,y,k,o)=>`<path transform="translate(${x} ${y}) scale(${k})" opacity="${o}" d="M0 40Q-4 12 26 14Q38 -14 70 0Q98 -12 108 16Q136 14 134 40Z" fill="${w==='sun'?'#fff':w==='smog'?'#eee4cc':'#dcdfe4'}"/>`;
+  let s=`<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="344" fill="url(#g)"/>`;
+  if(w==='sun'||w==='smog')s+=`<circle cx="66" cy="70" r="34" fill="${w==='sun'?'#ffd166':'#ff9a5c'}"/>`;
+  s+=w==='sun'?cloud(250,40,.7,.9):w==='smog'?'':cloud(-30,-14,1.2,.75)+cloud(110,-24,1.3,.6)+cloud(265,-10,1.2,.75);
+  s+=`<path d="M0 236Q160 130 400 246V344H0Z" fill="${c}"/><path d="M0 290Q160 238 400 268V344H0Z" fill="${d}"/>`;
+  if(w==='rain'||w==='snow')for(let i=0;i<34;i++){const x=(i*61%100)*4+6,y=i*37%100*3.4,t=w==='rain'?.8+i%4*.12:5+i%5;
+    s+=w==='rain'?`<path class="drop" style="--t:${t}s;--d:-${(i*.37%1*t).toFixed(2)}s" d="M${x} ${calm.matches?y:0}v14" stroke="#cfe4ff" stroke-width="2.5" stroke-linecap="round"/>`:`<circle class="flake" style="--t:${t}s;--d:-${(i*.37%1*t).toFixed(2)}s" cx="${x}" cy="${calm.matches?y:0}" r="4" fill="#fff"/>`}
+  return `<svg class="land" viewBox="0 0 400 344" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${s}</svg>`;
+}
+function dress(){
+  $('#scene').innerHTML=land(me.weather)+`<div class="me">${pip({mood:'happy',...me})}</div>`;
+  document.querySelectorAll('.opts button').forEach((b)=>b.setAttribute('aria-pressed',me[b.parentElement.dataset.k]===b.dataset.v));
+  hero();
+}
+document.querySelectorAll('.opts').forEach((o)=>o.addEventListener('click',(e)=>{const b=e.target.closest('button');if(b){me[o.dataset.k]=b.dataset.v;dress()}}));
+
+// At the top, Pip goes through a normal day until someone boops it.
+const DAY=[['wave','Over here!','Someone has a question for you.'],['focus','Shh, we’re working','Nothing needs you right now.'],['cheer','We did it!','Finished and ready to look at.'],['happy','All calm!','A good time for something big.']];
+const GIGGLES=['Boop!','Hee hee!','I’m Pip!','Again, again!'];
+let day=0,boops=0,timer;
+function hero(){$('#hero').innerHTML=pip({mood:DAY[day][0],char:me.char,color:me.color,hat:me.hat})}
+function talk(a,b){$('#say').innerHTML=`<b>${a}</b><span>${b}</span>`}
+function next(step=1){day=(day+step)%DAY.length;hero();talk(DAY[day][1],DAY[day][2]);clearTimeout(timer);if(!calm.matches)timer=setTimeout(next,5000)}
+$('#hero').addEventListener('click',()=>{const h=$('#hero');day=3;hero();h.classList.remove('hop');void h.offsetWidth;h.classList.add('hop');talk(GIGGLES[boops++%4],'That tickles.');clearTimeout(timer);timer=setTimeout(()=>next(calm.matches?0:1),2400)});
+dress();next(0);
+</script>
+</body>
+</html>

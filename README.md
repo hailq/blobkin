@@ -36,6 +36,10 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
 - It is a separate copy, so Claude Code is not affected when Blobkin is moved or deleted. Switch it off before deleting Blobkin to remove everything.
 - Claude's limits need a session in the terminal now and then. The desktop app does not report them, so Blobkin estimates from your tokens in between.
 
+## Website
+
+The website is one page, `docs/index.html`, made for GitHub Pages. It has no build step and no trackers, and loads nothing from other sites. After a release, update the version in its two download links and in the line under the download button.
+
 ## Build and try
 
     scripts/build-app.sh && open build/Blobkin.app
