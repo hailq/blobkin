@@ -32,6 +32,13 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
     swift run Blobkin --demo wave -pet YES --watch-pet   # does the desktop pet move and answer a click?
     swift run Blobkin --dump          # what Blobkin sees, as JSON
 
+## Release for other people
+
+    scripts/release.sh 0.1 --no-send   # build and sign build/Blobkin-0.1.dmg, to try it
+    scripts/release.sh 0.1             # the same, then have Apple check it (notarization)
+
+It needs a "Developer ID Application" certificate in the keychain and one sign-in for Apple's notary service, explained at the top of the script. The name on the certificate is what people see as the developer.
+
 ## Where the data comes from
 
 | What | Source |
@@ -43,7 +50,7 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
 ## Before other people can use it
 
 - Open-Meteo is free for non-commercial use only. A paid Blobkin would need their paid plan.
-- A Developer ID signature and notarization.
+- The first release checked by Apple (see below), tried on a Mac that never had AI Cockpit.
 
 `Sources/BlobkinCore` reads the data and adds or removes the helper. `Sources/BlobkinNotes` and `Sources/blobkin-helper` are the helper itself. `Sources/Blobkin` is the drawing, the window and the menu bar.
 
