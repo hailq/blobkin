@@ -71,7 +71,7 @@ final class Pet: NSObject {
         if body == nil { show() }
         paint()
         let hungry = store.mood == .hungry
-        if hungry, !wasHungry { say("Psst. Only a few cookies left.", for: 20) }
+        if hungry, !wasHungry { say("Psst. \(store.hungryWords)", for: 20) }
         wasHungry = hungry
         speak()
     }
@@ -203,7 +203,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.weather?.kind.rawValue ?? "") \(blob.weather?.day == true) \(blob.weather?.air?.mask == true) \(moving) \(scale)"
+        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
         guard new != look else { return }
         look = new
         // One loop per mood. Most go up and come back the same way, so half of it is enough.

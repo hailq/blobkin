@@ -175,44 +175,139 @@ struct Blob {
     }
 }
 
-/// The hills behind Pip, with the weather if it is known.
+/// The hills behind Pip. Without weather it is a warm evening; with it, clouds, mist, heat, cold, wind and dirty air each change the picture.
 struct Scene {
-    var night: Bool, kind: Weather.Kind? = nil, time: Double? = nil
-    func draw(_ g: GraphicsContext, _ s: CGSize) {
-        // Sky top and bottom, sun, two hills.
-        let c: [UInt32] = night ? [0x3b2a6b, 0x8a5a9c, 0xfff1c9, 0x5d4486, 0x46336f]
-            : kind == .rain ? [0x93a9cf, 0xd9d3e6, 0xe9e4f0, 0xa9a3cf, 0x8d89bd]
-            : kind == .snow ? [0xa8cdee, 0xf3e6f2, 0xfff6e0, 0xe3e4f6, 0xc9cbe8]
-            : [0xffb9a8, 0xffe7c2, 0xffd166, 0xf79db0, 0xec7f9d]
-        let all = CGRect(origin: .zero, size: s), wet = kind == .rain || kind == .snow
-        g.fill(Path(all), with: .linearGradient(Gradient(colors: [Color(c[0]), Color(c[1])]), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)))
-        if night, !wet { for i in 0..<14 { g.fill(Path(ellipseIn: CGRect(x: CGFloat(i * 61 % 100) / 100 * s.width, y: CGFloat(8 + i * 37 % 70) / 100 * s.height * 0.8, width: 2.5, height: 2.5)), with: .color(Color(c[2]))) } }
-        let r = s.height * 0.13, sun = CGPoint(x: s.width * 0.1 + r * 0.4, y: s.height * 0.24)
-        if !wet {
-            g.fill(Path(ellipseIn: CGRect(x: sun.x - r, y: sun.y - r, width: r * 2, height: r * 2)), with: .color(Color(c[2])))
-            if night { g.fill(Path(ellipseIn: CGRect(x: sun.x - r * 0.45, y: sun.y - r * 1.15, width: r * 1.8, height: r * 1.8)), with: .color(Color(0x43306f))) }
-        }
-        if kind != nil, kind != .sun {
-            for (x, y, k) in [(0.02, 0.06, 0.42), (0.40, 0.02, 0.32), (0.74, 0.07, 0.46)] as [(CGFloat, CGFloat, CGFloat)] {
-                var cloud = g
-                cloud.translateBy(x: x * s.width, y: y * s.height); cloud.scaleBy(x: k * s.height / 152, y: k * s.height / 152)
-                cloud.fill(Path(svg: "M0 40Q-4 12 26 14Q38 -14 70 0Q98 -12 108 16Q136 14 134 40Z"), with: .color(.white.opacity(night ? 0.3 : 0.85)))
+    var night: Bool, weather: Weather? = nil, time: Double? = nil
+
+    private typealias RGB = SIMD3<Double>
+    private static func rgb(_ h: UInt32) -> RGB { RGB(Double(h >> 16 & 255), Double(h >> 8 & 255), Double(h & 255)) / 255 }
+    private static func color(_ c: RGB) -> Color { Color(.sRGB, red: c.x, green: c.y, blue: c.z) }
+
+    /// Sky top and bottom, far hill, near hill.
+    private func palette(_ w: Weather, _ v: Scenery) -> [RGB] {
+        var c = (night ? [0x2f2a66, 0x7a5a9c, 0x5d4486, 0x46336f] : [0x6fc1f0, 0xfff0cf, 0xf79db0, 0xec7f9d]).map(Self.rgb)
+        func toward(_ target: [UInt32], _ amount: Double, from first: Int = 0) {
+            for i in first..<4 {
+                var t = Self.rgb(target[i])
+                if night { t = t * 0.34 + Self.rgb(0x1c1a36) * 0.5 }
+                c[i] += (t - c[i]) * min(1, amount)
             }
         }
+        toward([0xff9a62, 0xffe39c, 0xf0a45c, 0xdd8548], v.heat * (night ? 0.3 : 0.85))
+        toward([0xa9d3f0, 0xf3f5fc, 0xe4e9f8, 0xc6d3ee], v.cold * 0.9)
+        toward([0x8e97a5, 0xcdd1d7, 0xa5a4b1, 0x87869a], v.gray * (v.cold > 0.5 ? 0.6 : 0.95))
+        if w.wet { toward([0x5f6d88, 0xa3adbf, 0x7f8299, 0x66687f], 0.35 + 0.5 * w.strength) }
+        if w.kind == .storm { toward([0x3d4259, 0x757a90, 0x5d5c72, 0x494860], 0.8) }
+        if w.kind == .snow { toward([0, 0, 0xeef1f9, 0xdde3f1], 0.75, from: 2) }
+        toward([0xc9cdd1, 0xdcdfe1, 0xc3c6cb, 0xb0b3ba], v.mist * 0.7)
+        toward([0xc2a066, 0xdfc690, 0xb39a78, 0x977f64], v.smog * 0.75)
+        return c
+    }
+
+    func draw(_ g: GraphicsContext, _ s: CGSize) {
+        let v = weather.map(Scenery.init), t = time ?? 0
+        let c = weather.map { palette($0, v!) } ?? (night ? [0x3b2a6b, 0x8a5a9c, 0x5d4486, 0x46336f] : [0xffb9a8, 0xffe7c2, 0xf79db0, 0xec7f9d]).map(Self.rgb)
+        let gray = v?.gray ?? 0, mist = v?.mist ?? 0, wind = v?.wind ?? 0
+        g.fill(Path(CGRect(origin: .zero, size: s)), with: .linearGradient(Gradient(colors: [Self.color(c[0]), Self.color(c[1])]), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)))
+
+        // Sun or moon, gone behind closed clouds.
+        let clear = max(0, 1 - gray / 0.7) * (1 - 0.75 * mist)
+        if clear > 0 {
+            var sky = g
+            sky.opacity = clear
+            let light = Color(night ? 0xfff1c9 : (v?.smog ?? 0) > 0.4 ? 0xff9a5c : 0xffd166)
+            if night { for i in 0..<14 { sky.fill(Path(ellipseIn: CGRect(x: CGFloat(i * 61 % 100) / 100 * s.width, y: CGFloat(8 + i * 37 % 70) / 100 * s.height * 0.8, width: 2.5, height: 2.5)), with: .color(light)) } }
+            let r = s.height * (0.13 + 0.05 * (night ? 0 : v?.heat ?? 0)), p = CGPoint(x: s.width * 0.1 + s.height * 0.052, y: s.height * 0.24)
+            func disc(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
+            if night {
+                // A real crescent, so no second disc has to match the sky.
+                sky.drawLayer { m in
+                    m.fill(disc(p.x, p.y, r), with: .color(light))
+                    m.blendMode = .destinationOut
+                    m.fill(disc(p.x + r * 0.45, p.y - r * 0.25, r * 0.9), with: .color(.black))
+                }
+            } else {
+                if let h = v?.heat, h > 0 { for k in [1.9, 1.45] { sky.fill(disc(p.x, p.y, r * k), with: .color(light.opacity(0.3 * h))) } }
+                sky.fill(disc(p.x, p.y, r), with: .color(light))
+            }
+        }
+
+        // Clouds: a few white ones, or a closed gray ceiling. The wind pushes them.
+        if weather != nil, gray > 0 || weather?.kind == .cloud {
+            let shade = Self.color((night ? Self.rgb(0x8d8aa8) : RGB(1, 1, 1)) * (1 - gray * (weather?.kind == .storm ? 0.5 : 0.2)))
+            func cloud(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ opacity: Double, hanging: Bool = false) {
+                let wide = 134 * k * s.height / 152, all = s.width + wide
+                var d = g
+                d.translateBy(x: (x * s.width + CGFloat(t) * (2 + 26 * wind)).truncatingRemainder(dividingBy: all) - wide * 0.15, y: y * s.height)
+                for shift in [0, -all] {
+                    var e = d; e.translateBy(x: shift, y: 0); e.scaleBy(x: k * s.height / 152, y: (hanging ? -k : k) * s.height / 152)
+                    e.fill(Path(svg: "M0 40Q-4 12 26 14Q38 -14 70 0Q98 -12 108 16Q136 14 134 40Z"), with: .color(shade.opacity(opacity)))
+                }
+            }
+            if gray > 0.5 { for i in 0..<7 { cloud(CGFloat(i) * 0.19, i % 2 == 0 ? 0.2 : 0.13, 1.05, 0.5 * (gray - 0.3) / 0.7, hanging: true) } }
+            for (x, y, k) in [(0.02, 0.08, 0.42), (0.40, 0.03, 0.32), (0.74, 0.09, 0.46)] as [(CGFloat, CGFloat, CGFloat)] { cloud(x, y, k, night ? 0.5 : 0.9) }
+        }
+
+        if weather?.kind == .storm {
+            // A bolt with a soft glow every eight seconds. In a still picture the bolt stays.
+            let p = t.truncatingRemainder(dividingBy: 8), glow = time == nil ? 1 : p < 0.7 ? 1 - p / 0.7 : 0
+            if glow > 0 {
+                if time != nil { g.fill(Path(CGRect(origin: .zero, size: s)), with: .color(.white.opacity(0.22 * glow))) }
+                var b = g
+                b.translateBy(x: s.width * 0.42, y: s.height * 0.12); b.scaleBy(x: s.height / 152, y: s.height / 152)
+                b.fill(Path(svg: "M14 0L-2 26H8L2 48L24 18H13L22 0Z"), with: .color(Color(0xffe27a).opacity(glow)))
+            }
+        }
+
         func hill(_ y0: CGFloat, _ c1: CGFloat, _ y1: CGFloat, _ color: Color) {
             var p = Path(); p.move(to: CGPoint(x: 0, y: y0 * s.height))
             p.addQuadCurve(to: CGPoint(x: s.width, y: y1 * s.height), control: CGPoint(x: s.width * 0.4, y: c1 * s.height))
             p.addLine(to: CGPoint(x: s.width, y: s.height)); p.addLine(to: CGPoint(x: 0, y: s.height)); p.closeSubpath()
             g.fill(p, with: .color(color))
         }
-        hill(0.72, 0.42, 0.76, Color(c[3])); hill(0.86, 0.72, 0.8, Color(c[4]))
-        guard wet else { return }
-        for i in 0..<30 {
-            let rain = kind == .rain, seconds = rain ? 0.9 + Double(i % 4) * 0.15 : 6 + Double(i % 5)
-            let fall = ((time ?? 0) / seconds + Double(i) * 0.37).truncatingRemainder(dividingBy: 1)
-            let p = CGPoint(x: CGFloat(i * 61 % 100) / 100 * s.width + 4, y: fall * (s.height + 20) - 14)
-            let size = rain ? CGSize(width: 2, height: 11) : CGSize(width: 5, height: 5)
-            g.fill(Path(roundedRect: CGRect(origin: p, size: size), cornerRadius: size.width / 2), with: .color(rain ? Color(0x6f9fe0).opacity(0.8) : .white))
+        hill(0.72, 0.42, 0.76, Self.color(c[2])); hill(0.86, 0.72, 0.8, Self.color(c[3]))
+        guard let w = weather else { return }
+
+        // Banks of mist drifting over the hills.
+        if mist > 0.1 {
+            for i in 0..<5 {
+                let wide = s.width * 0.7, all = s.width + wide
+                let x = (CGFloat(i) * 0.37 * all + CGFloat(t) * (4 + 20 * wind) * (i % 2 == 0 ? 1 : 0.6)).truncatingRemainder(dividingBy: all) - wide
+                g.fill(Path(roundedRect: CGRect(x: x, y: s.height * (0.36 + 0.12 * CGFloat(i)), width: wide, height: s.height * 0.1), cornerRadius: s.height * 0.05), with: .color(.white.opacity((night ? 0.12 : 0.42) * mist)))
+            }
+        }
+
+        // Rain and snow, slanted by the wind.
+        if w.wet || w.kind == .snow {
+            let slant = CGFloat(wind) * (w.wet ? 0.8 : 1.3), tall = s.height + 24
+            for i in 0..<Int((12 + (w.wet ? 45 : 70) * w.strength) * (1 + slant * tall / s.width)) {
+                let seconds = w.wet ? (0.95 - 0.25 * w.strength) + Double(i % 4) * 0.12 : 6 + Double(i % 5) - 3 * wind
+                let fall = CGFloat((t / seconds + Double(i) * 0.37).truncatingRemainder(dividingBy: 1)) * tall
+                let x0 = CGFloat(i * 61 % 100) / 100 * (s.width + slant * tall) - slant * tall
+                let p = CGPoint(x: x0 + slant * fall + 4, y: fall - 14)
+                if w.wet {
+                    var d = Path(); d.move(to: p); d.addLine(to: CGPoint(x: p.x + slant * 10, y: p.y + 10))
+                    g.stroke(d, with: .color(Color(night ? 0x8fb4ea : 0xcfe4ff).opacity(0.8)), style: StrokeStyle(lineWidth: 1.2 + w.strength, lineCap: .round))
+                } else { g.fill(Path(ellipseIn: CGRect(origin: p, size: CGSize(width: 5, height: 5))), with: .color(.white)) }
+            }
+        }
+
+        // Gusts, and leaves when it really blows.
+        if wind > 0.2 {
+            let all = s.width + 120
+            for i in 0..<4 {
+                let x = (CGFloat(i) * 0.31 * all + CGFloat(t) * (70 + 120 * wind)).truncatingRemainder(dividingBy: all) - 90
+                var gust = g; gust.translateBy(x: x, y: s.height * (0.2 + 0.17 * CGFloat(i)))
+                gust.stroke(Path(svg: i % 2 == 0 ? "M0 8H52Q66 8 64 -1Q61 -8 54 -3" : "M0 0H44"), with: .color(.white.opacity(0.35 + 0.4 * wind)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+            }
+            if wind > 0.4, w.kind != .snow {
+                for i in 0..<5 {
+                    let far = CGFloat(i) * 0.23 * all + CGFloat(t) * (60 + 110 * wind) * (1 + 0.15 * CGFloat(i % 3))
+                    var leaf = g
+                    leaf.translateBy(x: far.truncatingRemainder(dividingBy: all) - 40, y: s.height * (0.3 + 0.13 * CGFloat(i)) + 9 * sin(far / 34)); leaf.rotate(by: .degrees(Double(far) * 1.6))
+                    leaf.fill(Path(svg: "M-6 0Q0 -7 6 0Q0 7 -6 0Z"), with: .color(Color([0xd98f4e, 0xc94e70, 0xe6a93a][i % 3])))
+                }
+            }
         }
     }
 }

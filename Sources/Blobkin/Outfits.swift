@@ -46,23 +46,26 @@ enum Hat: String, CaseIterable, Identifiable {
 
 /// Things Pip puts on because of the weather.
 enum Gear {
+    private static func shades(_ w: Weather, _ mood: Mood) -> Bool { w.day && mood == .happy && w.kind == .sun && Scenery(w).gray < 0.4 }
+    /// Changes when the clothes do, so the desktop pet knows when to draw again.
+    static func worn(_ w: Weather?, _ mood: Mood) -> String { w.map { "\($0.chilly) \($0.wet) \(shades($0, mood)) \($0.air?.mask == true)" } ?? "" }
     static func draw(_ w: Weather, friend: Friend, mood: Mood, _ g: GraphicsContext) {
         func fill(_ d: String, _ c: UInt32) { g.fill(Path(svg: d), with: .color(Color(c))) }
-        switch w.kind {
-        case .rain:
+        if w.chilly {
+            fill("M126 160L132 190H152L144 156Z", 0xc94e70)
+            fill("M36 142Q100 172 164 142L166 158Q100 188 34 158Z", 0xef6f8f)
+        }
+        if w.wet {
             g.stroke(Path(svg: "M182 160V26"), with: .color(Color(0x7a4a68)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
             fill("M84 30Q96 -26 160 -20Q224 -14 214 44Q198 30 182 40Q160 22 138 32Q112 18 84 30Z", 0xef6f8f)
             fill("M160 -20Q218 -14 214 44Q198 30 182 40Q186 0 160 -20Z", 0xc94e70)
-        case .snow:
-            fill("M126 160L132 190H152L144 156Z", 0xc94e70)
-            fill("M36 142Q100 172 164 142L166 158Q100 188 34 158Z", 0xef6f8f)
-        case .sun where w.day && mood == .happy:
+        }
+        if shades(w, mood) {
             // Dark glasses would vanish on the robot's dark face.
             if friend == .robot { g.stroke(Path(svg: "M50 100H150"), with: .color(Color(0xffd166)), lineWidth: 5); for x: CGFloat in [55, 105] { g.stroke(Path(roundedRect: CGRect(x: x, y: 88, width: 40, height: 27), cornerRadius: 12), with: .color(Color(0xffd166)), lineWidth: 5) } }
             for x: CGFloat in [55, 105] { g.fill(Path(roundedRect: CGRect(x: x, y: 88, width: 40, height: 27), cornerRadius: 12), with: .color(Color(0x3a1c38))) }
             fill("M92 94H108V100H92Z", 0x3a1c38)
             g.stroke(Path(svg: "M63 95L73 92M113 95L123 92"), with: .color(.white), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-        default: break
         }
         if w.air?.mask == true {
             for d in ["M31 108Q46 110 62 116", "M169 108Q154 110 138 116", "M36 146Q48 146 64 138", "M164 146Q152 146 136 138"] {

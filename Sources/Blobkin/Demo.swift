@@ -38,10 +38,27 @@ enum Demo {
                 for (x, m) in Mood.allCases.enumerated() { put(0, x, Blob(friend: f, mood: m, coat: .mint, time: 0.6, blink: false)); put(0, x + 6, Blob(friend: f, mood: m, coat: .mint, tiny: true), bar: true) }
                 for (x, h) in Hat.allCases.enumerated() { put(1, x, Blob(friend: f, mood: .happy, coat: .pink, hat: h)); put(1, x + 6, Blob(friend: f, mood: .focus, coat: .butter, hat: h)) }
                 for (x, k) in Weather.Kind.allCases.enumerated() { for (i, aqi) in [40, 170].enumerated() { put(2, x * 2 + i, Blob(friend: f, mood: i == 0 ? .happy : .wave, coat: .sky, weather: Weather(kind: k, celsius: 9, day: true, at: Date(), air: Air(aqi: aqi, at: Date())))) } }
-                put(2, 8, Blob(friend: f, mood: .cheer, coat: .lilac, hat: .crown, weather: Weather(kind: .rain, celsius: 9, day: true, at: Date())))
             }
         }.frame(width: 1800, height: 1260).background(Color(0xe9e4f0)))
         save(rep(sheet.nsImage!), "friends")
+        // Many kinds of weather, by day and by night.
+        func w(_ k: Weather.Kind, _ feels: Double, _ humidity: Double, _ cover: Double, _ wind: Double, _ strength: Double = 0.6, aqi: Int = 40) -> Weather {
+            Weather(kind: k, celsius: feels, day: true, at: Date(), feels: feels, humidity: humidity, cover: cover, wind: wind, strength: strength, air: Air(aqi: aqi, at: Date()))
+        }
+        let skies: [(String, Weather)] = [("clear", w(.sun, 20, 50, 5, 5)), ("hot", w(.sun, 38, 50, 5, 5)), ("cold, clear", w(.sun, -4, 50, 5, 5)), ("partly cloudy", w(.cloud, 20, 60, 50, 10)),
+            ("Hanoi now", w(.cloud, 21.7, 72, 100, 4, aqi: 96)), ("gray, damp", w(.cloud, 16, 97, 100, 5)), ("fog", w(.fog, 12, 99, 100, 3)), ("windy", w(.cloud, 15, 60, 70, 50)),
+            ("drizzle", w(.rain, 16, 90, 100, 5, 0.3)), ("heavy rain, wind", w(.rain, 16, 95, 100, 45, 1)), ("storm", w(.storm, 26, 90, 100, 30, 1)), ("snow", w(.snow, -2, 85, 100, 8)),
+            ("blizzard", w(.snow, -12, 90, 100, 55, 1)), ("clear, bad air", w(.sun, 20, 50, 5, 5, aqi: 220)), ("gray, bad air", w(.cloud, 18, 80, 100, 5, aqi: 180)), ("hot, humid", w(.cloud, 36, 88, 60, 5))]
+        let many = ImageRenderer(content: LazyVGrid(columns: Array(repeating: GridItem(.fixed(300)), count: 4), spacing: 6) {
+            ForEach(0..<skies.count * 2, id: \.self) { i in
+                let night = i >= skies.count, (title, day) = skies[i % skies.count]
+                let now = { var x = day; x.day = !night; return x }()
+                Canvas { g, s in Scene(night: night, weather: now).draw(g, s); Blob(mood: .happy, coat: .mint, weather: now).draw(g, in: CGRect(x: 0, y: 16, width: 142, height: 136)) }
+                    .frame(width: 300, height: 152).clipped()
+                    .overlay(alignment: .bottomTrailing) { Text("\(title): \(now.words(fahrenheit: false))").font(.pip(11)).padding(4).background(Look.card) }
+            }
+        }.frame(width: 1240))
+        save(rep(many.nsImage!), "skies")
         for (m, page, dark) in Mood.allCases.map({ ($0, Page.home, false) }) + [(.focus, .tokens, false), (.focus, .settings, false), (.happy, .outfits, false), (.wave, .home, true), (.focus, .tokens, true)] {
             let host = NSHostingView(rootView: BlobkinWindow(store: Store(demo: snapshot(m)), page: page, still: true))
             let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: BlobkinWindow.size), styleMask: .borderless, backing: .buffered, defer: false)

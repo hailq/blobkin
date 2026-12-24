@@ -84,21 +84,36 @@ final class Sky: ObservableObject {
     }
 }
 
+extension Weather {
+    var symbol: String {
+        switch kind {
+        case .sun: day ? "sun.max.fill" : "moon.fill"
+        case .cloud: windy ? "wind" : partly ? (day ? "cloud.sun.fill" : "cloud.moon.fill") : "cloud.fill"
+        case .fog: "cloud.fog.fill"
+        case .rain: "umbrella.fill"
+        case .storm: "cloud.bolt.rain.fill"
+        case .snow: "snowflake"
+        }
+    }
+}
+
 /// The city's weather and air on the Home page.
 struct SkyCard: View {
     var city: City, weather: Weather
     private static let colors: [UInt32] = [0x3fae6b, 0xe8b82e, 0xf08a3c, 0xd9445c, 0x8f5bbd, 0x7a2e3e]
 
     var body: some View {
-        let f = Locale.current.measurementSystem == .us, more = weather.more(fahrenheit: f)
+        let f = Locale.current.measurementSystem == .us, more = weather.more(fahrenheit: f), air = weather.air(miles: f)
+        let dry = { var w = weather; w.air = nil; return w }() // the air has its own line below
         VStack(alignment: .leading, spacing: 7) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(city.name).font(.pip(14, .semibold)).lineLimit(1)
                     Spacer(minLength: 6)
-                    Text(Weather(kind: weather.kind, celsius: weather.celsius, day: weather.day, at: weather.at).words(fahrenheit: f)).font(.pip(12, .semibold)).layoutPriority(1)
+                    Text(dry.words(fahrenheit: f)).font(.pip(12, .semibold)).layoutPriority(1)
                 }
                 if !more.isEmpty { Text(more).font(.pip(12)).foregroundStyle(Look.soft) }
+                if !air.isEmpty { Text(air).font(.pip(12)).foregroundStyle(Look.soft) }
             }
             if let a = weather.air {
                 VStack(alignment: .leading, spacing: 4) {

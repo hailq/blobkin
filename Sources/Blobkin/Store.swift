@@ -10,6 +10,8 @@ enum Key {
     static let friend = "friend", hat = "hat", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY"
     /// The step of the first run, past the last one when it is over.
     static let welcome = "welcome"
+    /// Put away with "Got it": the hint on how to see that provider's cookies.
+    static func hint(_ p: Provider) -> String { "hint-\(p.rawValue)" }
 }
 
 /// Watches the files, keeps the latest snapshot, and tells you when a session needs you.
@@ -37,7 +39,12 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         self.demo = demo
         let night = option("--weather")?.hasSuffix("-night") == true
         let kind = option("--weather").flatMap { Weather.Kind(rawValue: $0.replacingOccurrences(of: "-night", with: "")) }
-        sky = Sky(fixed: kind.map { Weather(kind: $0, celsius: $0 == .snow ? -1 : 14, day: !night, at: Date(), feels: 13, low: 9, high: 16, rain: $0 == .sun ? 5 : 80, air: option("--air").flatMap(Int.init).map { Air(aqi: $0, at: Date()) }) })
+func number(_ flag: String) -> Double? { option(flag).flatMap(Double.init) }
+        sky = Sky(fixed: kind.map {
+            let feels = number("--feels") ?? ($0 == .snow ? -3 : 13)
+            return Weather(kind: $0, celsius: feels + 1, day: !night, at: Date(), feels: feels, low: feels - 4, high: feels + 3, rain: $0 == .sun ? 5 : 80, humidity: number("--humidity") ?? 60,
+                           cover: number("--cover"), wind: number("--wind") ?? 8, strength: number("--strength") ?? 0.6, air: number("--air").map { Air(aqi: Int($0), at: Date()) })
+        })
         super.init()
         snapshot = demo
     }
@@ -98,6 +105,24 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     var hasCodex: Bool { FileManager.default.fileExists(atPath: (places.codex as NSString).deletingLastPathComponent) }
     /// Without any notes Pip cannot hear questions, so it offers its helper.
     var offerHelper: Bool { helperOn == false && !places.hasCockpit }
+    /// "Only a few Claude cookies left."
+    var hungryWords: String {
+        guard let h = snapshot?.hungriest(at: now) else { return "Only a few cookies left." }
+        return h.left < 1 ? "\(h.provider.name) is out of cookies." : "Only a few \(h.provider.name) cookies left."
+    }
+    /// What to do when a provider is here but its limits are not. Nil when it is not on this Mac.
+    func hint(_ p: Provider) -> (title: String, text: String)? {
+        let active = snapshot?.active.contains(p) == true
+        switch p {
+        case .claude:
+            guard active || helperOn != nil else { return nil }
+            if offerHelper { return ("I can’t see Claude’s cookies yet", "My helper would show me. You can switch it on in Settings.") }
+            return ("I can’t see Claude’s cookies yet", "Open a new terminal window, start claude and say hi. The desktop app doesn’t tell me, so I need this now and then.")
+        case .codex:
+            guard active || hasCodex else { return nil }
+            return ("I can’t see Codex’s cookies yet", active ? "They should come with its next answer." : "Give Codex a task on this Mac, and they’ll show up. There’s nothing to set up.")
+        }
+    }
     var helperText: String {
         if let helperProblem { return helperProblem }
         if helperOn == true { return Helper(places).heard ? "Hears questions and sees Claude’s limits" : "Ready. Claude’s next message wakes it up" }

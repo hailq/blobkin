@@ -13,7 +13,7 @@ enum Look {
     static let claudeTile = mix(0xffe1e8, 0x5c2f4f), codexTile = mix(0xe8e5ff, 0x3d3a78)
 }
 
-/// Claude is pink with a sparkle and chocolate chip cookies, Codex violet with a code sign and blueberry ones.
+/// Claude is pink with a sparkle, Codex violet with a code sign.
 /// These are Blobkin's own signs, not the companies' logos.
 extension Provider {
     var color: Color { self == .claude ? Look.claude : Look.codex }
@@ -104,7 +104,7 @@ struct Header: View {
         case .focus: return ("Shh, we’re working", "Nothing needs you right now.")
         case .wave: return ("Over here!", store.waiting == 1 ? "Someone has a question for you." : "\(store.waiting) sessions need you.")
         case .cheer: return ("We did it!", "Finished and ready to look at.")
-        case .hungry: return ("Getting hungry…", "Only a few cookies left.")
+        case .hungry: return ("Getting hungry…", store.hungryWords)
         case .nap:
             let wake = s.active.compactMap { s.tightest($0, at: store.now)?.resetsAt }.min()
             return ("Zzz…", wake.map { "Out of cookies. I’ll wake up at \(refill($0, now: store.now))." } ?? "Out of cookies.")
@@ -112,10 +112,10 @@ struct Header: View {
     }
 
     var body: some View {
-        let falling = !still && !quiet && !reduceMotion && (sky.now?.kind == .rain || sky.now?.kind == .snow)
+        let alive = !still && !quiet && !reduceMotion && sky.now != nil
         ZStack(alignment: .topTrailing) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: !falling)) { time in
-                Canvas { g, s in Scene(night: sky.night, kind: sky.now?.kind, time: falling ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, s) }
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: !alive)) { time in
+                Canvas { g, s in Scene(night: sky.night, weather: sky.now, time: alive ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, s) }
             }
             HStack(spacing: 0) {
                 LivePip(store: store, sky: sky, booped: booped, moving: !still, headroom: 16)
@@ -146,7 +146,7 @@ struct Header: View {
             .padding(.trailing, 14)
             if let w = sky.now, let city = sky.city {
                 HStack(spacing: 4) {
-                    Image(systemName: [.sun: w.day ? "sun.max.fill" : "moon.fill", .cloud: "cloud.fill", .rain: "umbrella.fill", .snow: "snowflake"][w.kind]!).accessibilityHidden(true)
+                    Image(systemName: w.symbol).accessibilityHidden(true)
                     Text(city.name)
                     Text(w.words(fahrenheit: Locale.current.measurementSystem == .us)).layoutPriority(1)
                 }
@@ -197,16 +197,38 @@ struct Home: View {
                     ForEach(asking) { Row(store: store, session: $0) }
                     ForEach([Provider.claude, .codex], id: \.self) { p in
                         if let l = s.jar(p, at: store.now) { Jar(provider: p, limits: s.limits.filter { $0.provider == p }, jar: l, now: store.now) }
-                        else if s.active.contains(p) {
-                            HStack(spacing: 6) { Badge(provider: p); Text("I can’t see \(p.name)’s cookies yet.").font(.pip(13)).foregroundStyle(Look.soft) }
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(p.tile, in: RoundedRectangle(cornerRadius: 16))
-                        }
+                        // The question about the helper already explains Claude's missing cookies.
+                        else if !(p == .claude && store.offerHelper && !askedHelper), let h = store.hint(p) { Hint(provider: p, title: h.title, text: h.text) }
                     }
                     ForEach(others) { Row(store: store, session: $0) }
                     if store.visible.isEmpty { Text("No sessions right now.").font(.pip(13)).foregroundStyle(Look.soft).frame(maxWidth: .infinity, minHeight: 36) }
                 }
             }
             .padding(12)
+        }
+    }
+}
+
+/// How to get a provider's cookies to show up.
+struct Hint: View {
+    var provider: Provider, title: String, text: String
+    @AppStorage private var hidden: Bool
+    init(provider: Provider, title: String, text: String) {
+        self.provider = provider; self.title = title; self.text = text
+        _hidden = AppStorage(wrappedValue: false, Key.hint(provider))
+    }
+    var body: some View {
+        if !hidden {
+            HStack(alignment: .top, spacing: 8) {
+                Badge(provider: provider)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title).font(.pip(13, .semibold)).frame(minHeight: 22)
+                    Text(text).font(.pip(12)).foregroundStyle(Look.soft)
+                    Pill("Got it") { hidden = true }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(provider.tile, in: RoundedRectangle(cornerRadius: 16))
         }
     }
 }
@@ -270,7 +292,7 @@ struct Jar: View {
                 }
                 Canvas { g, s in
                     let w = min(s.height, s.width / 10 - 4), step = (s.width - w) / 9
-                    for i in 0..<10 { Cookie.draw(g, CGRect(x: CGFloat(i) * step, y: (s.height - w) / 2, width: w, height: w), part: left / 10 - Double(i), berry: provider == .codex) }
+                    for i in 0..<10 { Cookie.draw(g, CGRect(x: CGFloat(i) * step, y: (s.height - w) / 2, width: w, height: w), part: left / 10 - Double(i)) }
                 }
                 .frame(height: 24)
                 ForEach(limits.filter { $0 != jar }, id: \.label) { l in
@@ -281,9 +303,9 @@ struct Jar: View {
                             Capsule().fill(provider.color).frame(width: max(5, g.size.width * l.left(at: now) / 100))
                         }
                         .frame(height: 5)
-                        Text(percent(l)).monospacedDigit()
+                        Text(percent(l) + (l.left(at: now) < 20 ? " until \(refill(l.resetsAt, now: now))" : "")).monospacedDigit().lineLimit(1).fixedSize()
                     }
-                    .font(.pip(12)).foregroundStyle(Look.soft)
+                    .font(.pip(12, l.left(at: now) < 20 ? .semibold : .regular)).foregroundStyle(l.left(at: now) < 20 ? Look.hot : Look.soft)
                 }
                 if details {
                     Text((limits.map(about) + (limits.contains(where: \.estimated) ? ["Estimated from your tokens"] : [])).joined(separator: "\n"))
@@ -300,16 +322,15 @@ struct Jar: View {
 
 enum Cookie {
     /// `part`: 1 or more is a whole cookie, between 0 and 1 a bitten one, 0 or less an empty spot.
-    static func draw(_ context: GraphicsContext, _ r: CGRect, part: Double, berry: Bool = false) {
-        let (dough, shade, chip): (UInt32, UInt32, UInt32) = berry ? (0xa79be8, 0x8378cf, 0x3b3480) : (0xd98f4e, 0xb96f33, 0x5b2f24)
+    static func draw(_ context: GraphicsContext, _ r: CGRect, part: Double) {
         var g = context
         g.translateBy(x: r.minX, y: r.minY); g.scaleBy(x: r.width / 24, y: r.height / 24)
         func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
         if part < 0.1 { g.stroke(dot(12, 12, 9.5), with: .color(Look.line), style: StrokeStyle(lineWidth: 1.6, dash: [3, 3])); return }
         g.drawLayer { c in
-            c.fill(dot(12, 12, 11), with: .color(Color(dough)))
-            c.fill(Path(svg: "M17 3Q24 8 22 15Q18 23 8 22.300Q18 14 17 3Z"), with: .color(Color(shade)))
-            for (x, y, r) in [(8, 8, 2), (13, 13, 2.1), (7, 15, 1.6), (15.5, 7.5, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { c.fill(dot(x, y, r), with: .color(Color(chip))) }
+            c.fill(dot(12, 12, 11), with: .color(Color(0xd98f4e)))
+            c.fill(Path(svg: "M17 3Q24 8 22 15Q18 23 8 22.300Q18 14 17 3Z"), with: .color(Color(0xb96f33)))
+            for (x, y, r) in [(8, 8, 2), (13, 13, 2.1), (7, 15, 1.6), (15.5, 7.5, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { c.fill(dot(x, y, r), with: .color(Color(0x5b2f24))) }
             if part < 1 { 
                 // More bites as the cookie goes.
                 c.blendMode = .destinationOut

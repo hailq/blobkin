@@ -280,7 +280,7 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(OpenMeteo.searchURL("São Paulo & co").query(percentEncoded: true)?.contains("name=S%C3%A3o%20Paulo%20%26%20co"), true)
         let at = Date(timeIntervalSince1970: 0)
         let w = OpenMeteo.weather(Data(#"{"current":{"temperature_2m":11.3,"weather_code":61,"is_day":0}}"#.utf8), at: at)
-        XCTAssertEqual(w, Weather(kind: .rain, celsius: 11.3, day: false, at: at))
+        XCTAssertEqual(w, Weather(kind: .rain, celsius: 11.3, day: false, at: at, strength: 0.3))
         XCTAssertEqual(w?.words(fahrenheit: false), "11°, bring an umbrella"); XCTAssertEqual(w?.words(fahrenheit: true), "52°, bring an umbrella")
         let full = OpenMeteo.weather(Data(#"{"current":{"temperature_2m":20.4,"apparent_temperature":21.3,"weather_code":3,"is_day":1},"daily":{"temperature_2m_max":[20.5],"temperature_2m_min":[15.1],"precipitation_probability_max":[4]}}"#.utf8), at: at)
         XCTAssertEqual(full?.more(fahrenheit: false), "Feels like 21°, today 15° to 21°, rain 4%"); XCTAssertEqual(w?.more(fahrenheit: false), "")
@@ -289,7 +289,24 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual([0, 50, 51, 100, 101, 150, 151, 200, 201, 300, 301, 500].map { Air(aqi: $0, at: at).level.rawValue }, [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5])
         XCTAssertEqual(Weather(kind: .sun, celsius: 30, day: true, at: at, air: Air(aqi: 151, at: at)).words(fahrenheit: false), "30°, wear a mask")
         XCTAssertNil(OpenMeteo.weather(Data(#"{"error":true}"#.utf8), at: at))
-        XCTAssertEqual([0, 3, 45, 65, 75, 82, 86, 95].map(OpenMeteo.kind), [.sun, .cloud, .cloud, .rain, .snow, .rain, .snow, .rain])
+        XCTAssertEqual([0, 3, 45, 65, 75, 82, 86, 95].map(OpenMeteo.kind), [.sun, .cloud, .fog, .rain, .snow, .rain, .snow, .storm])
+    }
+
+    func testScenery() {
+        let at = Date(timeIntervalSince1970: 0)
+        let hanoi = OpenMeteo.weather(Data(#"{"current":{"temperature_2m":20.5,"apparent_temperature":21.7,"relative_humidity_2m":72,"weather_code":3,"cloud_cover":100,"wind_speed_10m":4.0,"is_day":1}}"#.utf8), at: at)!
+        XCTAssertEqual(hanoi.air(miles: false), "Humidity 72%, wind 4 km/h"); XCTAssertEqual(hanoi.words(fahrenheit: false), "21°, cloudy")
+        XCTAssertEqual(Scenery(hanoi).gray, 1); XCTAssertEqual(Scenery(hanoi).mist, 0); XCTAssertEqual(Scenery(hanoi).wind, 0)
+        func w(_ k: Weather.Kind, _ feels: Double = 20, humidity: Double = 50, cover: Double? = nil, wind: Double = 5, aqi: Int = 20) -> Weather {
+            Weather(kind: k, celsius: feels, day: true, at: at, feels: feels, humidity: humidity, cover: cover, wind: wind, air: Air(aqi: aqi, at: at))
+        }
+        XCTAssertEqual(Scenery(w(.sun)).gray, 0); XCTAssertEqual(Scenery(w(.cloud)).gray, 1) // no cloud cover reported
+        XCTAssertLessThan(Scenery(w(.cloud, cover: 50)).gray, 0.4); XCTAssertGreaterThanOrEqual(Scenery(w(.rain, cover: 20)).gray, 0.8)
+        XCTAssertGreaterThan(Scenery(w(.cloud, humidity: 95)).mist, 0.4); XCTAssertEqual(Scenery(w(.fog)).mist, 1)
+        XCTAssertEqual(Scenery(w(.sun, 40)).heat, 1); XCTAssertEqual(Scenery(w(.sun, 20)).heat, 0); XCTAssertEqual(Scenery(w(.sun, 20)).cold, 0); XCTAssertEqual(Scenery(w(.sun, -5)).cold, 1)
+        XCTAssertEqual(Scenery(w(.sun, aqi: 250)).smog, 1); XCTAssertEqual(Scenery(w(.sun, wind: 60)).wind, 1)
+        XCTAssertEqual([w(.fog), w(.cloud, cover: 50), w(.cloud, wind: 40), w(.sun, 36), w(.sun, 2), w(.cloud, humidity: 95), w(.storm), w(.fog, aqi: 170)].map { $0.words(fahrenheit: false).components(separatedBy: ", ")[1] },
+                       ["foggy", "partly cloudy", "hold your hat", "very hot", "scarf weather", "gray and damp", "thunderstorm", "wear a mask"])
     }
 
     func testMoods() {
@@ -300,6 +317,12 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(Mood(snapshot([], [limit(100)]), now: t0), .nap)
         XCTAssertEqual(Mood(snapshot([], [limit(100)]), now: t0 + 2 * hour), .happy) // refilled
         XCTAssertEqual(Mood(snapshot([], [limit(100), limit(10, .codex)]), now: t0), .hungry) // one of two still has some
+        // A full jar with a week that runs low: not hungry, the week row warns instead. An empty week is empty.
+        func week(_ used: Double) -> Limit { Limit(provider: .codex, label: "Week", used: used, resetsAt: t0 + 4 * day, window: 7 * day, at: t0) }
+        let refilled = limit(100, .codex, resets: t0 - minute)
+        XCTAssertEqual(Mood(snapshot([.working], [limit(2), refilled, week(89)]), now: t0), .focus)
+        let empty = snapshot([.working], [limit(2), refilled, week(100)])
+        XCTAssertEqual(Mood(empty, now: t0), .hungry); XCTAssertEqual(empty.hungriest(at: t0)?.provider, .codex); XCTAssertEqual(empty.hungriest(at: t0)?.left, 0)
         XCTAssertEqual(Mood(snapshot([.finished]), now: t0 + minute), .cheer)
         XCTAssertEqual(Mood(snapshot([.finished]), now: t0 + hour), .happy)
     }

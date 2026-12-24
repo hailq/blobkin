@@ -69,6 +69,11 @@ public struct Snapshot: Codable, Equatable, Sendable {
         let mine = limits.filter { $0.provider == p }
         return mine.filter { $0.left(at: now) < 1 }.max { $0.resetsAt < $1.resetsAt } ?? mine.min { $0.window < $1.window }
     }
+    /// Who has the fewest cookies left, when it is only a few. Goes by the jar on screen, so a week that runs
+    /// low does not make a full jar look empty: the week has its own warning.
+    public func hungriest(at now: Millis) -> (provider: Provider, left: Double)? {
+        active.compactMap { p in jar(p, at: now).map { (p, $0.left(at: now)) } }.filter { $0.1 < 20 }.min { $0.1 < $1.1 }
+    }
     /// The limit that runs out first for a provider.
     public func tightest(_ p: Provider, at now: Millis) -> Limit? {
         limits.filter { $0.provider == p }.min { $0.left(at: now) < $1.left(at: now) }
@@ -86,7 +91,7 @@ public enum Mood: String, CaseIterable, Sendable {
         if s.sessions.contains(where: { $0.state == .needs && !$0.limitReached }) { self = .wave }
         else if !left.isEmpty, left.allSatisfy({ $0 < 1 }) { self = .nap }
         else if s.sessions.contains(where: { $0.state == .finished && now - $0.since < Self.celebration }) { self = .cheer }
-        else if left.contains(where: { $0 < 20 }) { self = .hungry }
+        else if s.hungriest(at: now) != nil { self = .hungry }
         else if s.sessions.contains(where: { $0.state == .working }) { self = .focus }
         else { self = .happy }
     }
