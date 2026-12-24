@@ -282,6 +282,12 @@ final class BlobkinCoreTests: XCTestCase {
         let w = OpenMeteo.weather(Data(#"{"current":{"temperature_2m":11.3,"weather_code":61,"is_day":0}}"#.utf8), at: at)
         XCTAssertEqual(w, Weather(kind: .rain, celsius: 11.3, day: false, at: at))
         XCTAssertEqual(w?.words(fahrenheit: false), "11°, bring an umbrella"); XCTAssertEqual(w?.words(fahrenheit: true), "52°, bring an umbrella")
+        let full = OpenMeteo.weather(Data(#"{"current":{"temperature_2m":20.4,"apparent_temperature":21.3,"weather_code":3,"is_day":1},"daily":{"temperature_2m_max":[20.5],"temperature_2m_min":[15.1],"precipitation_probability_max":[4]}}"#.utf8), at: at)
+        XCTAssertEqual(full?.more(fahrenheit: false), "Feels like 21°, today 15° to 21°, rain 4%"); XCTAssertEqual(w?.more(fahrenheit: false), "")
+        XCTAssertEqual(OpenMeteo.air(Data(#"{"current":{"us_aqi":96}}"#.utf8), at: at), Air(aqi: 96, at: at))
+        XCTAssertNil(OpenMeteo.air(Data(#"{"current":{"us_aqi":null}}"#.utf8), at: at))
+        XCTAssertEqual([0, 50, 51, 100, 101, 150, 151, 200, 201, 300, 301, 500].map { Air(aqi: $0, at: at).level.rawValue }, [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5])
+        XCTAssertEqual(Weather(kind: .sun, celsius: 30, day: true, at: at, air: Air(aqi: 151, at: at)).words(fahrenheit: false), "30°, wear a mask")
         XCTAssertNil(OpenMeteo.weather(Data(#"{"error":true}"#.utf8), at: at))
         XCTAssertEqual([0, 3, 45, 65, 75, 82, 86, 95].map(OpenMeteo.kind), [.sun, .cloud, .cloud, .rain, .snow, .rain, .snow, .rain])
     }

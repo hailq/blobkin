@@ -62,6 +62,14 @@ enum Gear {
             g.stroke(Path(svg: "M63 95L73 92M113 95L123 92"), with: .color(.white), style: StrokeStyle(lineWidth: 4, lineCap: .round))
         default: break
         }
+        if w.air?.mask == true {
+            for d in ["M31 108Q46 110 62 116", "M169 108Q154 110 138 116", "M36 146Q48 146 64 138", "M164 146Q152 146 136 138"] {
+                g.stroke(Path(svg: d), with: .color(Color(0xdcecf7)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            }
+            fill("M60 114Q100 104 140 114V132Q136 146 100 150Q64 146 60 132Z", 0xf4fafe)
+            fill("M124 110Q134 112 140 114V132Q138 142 116 148Q128 132 124 110Z", 0xcfe3f1)
+            g.stroke(Path(svg: "M72 124Q100 118 128 124M72 134Q100 130 128 134"), with: .color(Color(0xb9d3e6)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+        }
     }
 }
 

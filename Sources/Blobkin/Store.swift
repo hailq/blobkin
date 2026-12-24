@@ -37,7 +37,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         self.demo = demo
         let night = option("--weather")?.hasSuffix("-night") == true
         let kind = option("--weather").flatMap { Weather.Kind(rawValue: $0.replacingOccurrences(of: "-night", with: "")) }
-        sky = Sky(fixed: kind.map { Weather(kind: $0, celsius: $0 == .snow ? -1 : 14, day: !night, at: Date()) })
+        sky = Sky(fixed: kind.map { Weather(kind: $0, celsius: $0 == .snow ? -1 : 14, day: !night, at: Date(), feels: 13, low: 9, high: 16, rain: $0 == .sun ? 5 : 80, air: option("--air").flatMap(Int.init).map { Air(aqi: $0, at: Date()) }) })
         super.init()
         snapshot = demo
     }

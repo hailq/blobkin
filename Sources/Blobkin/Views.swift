@@ -47,7 +47,7 @@ struct BlobkinWindow: View {
             Header(store: store, sky: store.sky, still: still)
             Group {
                 switch page {
-                case .home: Home(store: store)
+                case .home: Home(store: store, sky: store.sky)
                 case .tokens: Tokens(store: store)
                 case .outfits: Outfits(store: store)
                 case .settings: Settings(store: store, sky: store.sky)
@@ -144,6 +144,7 @@ struct Header: View {
 
 struct Home: View {
     @ObservedObject var store: Store
+    @ObservedObject var sky: Sky
     @AppStorage(Key.notify) private var notify = false
     @AppStorage(Key.askedNotify) private var asked = false
     @AppStorage(Key.askedHelper) private var askedHelper = false
@@ -184,6 +185,7 @@ struct Home: View {
                         }
                     }
                     ForEach(others) { Row(store: store, session: $0) }
+                    if let w = sky.now, let c = sky.city { SkyCard(city: c, weather: w) }
                     if store.visible.isEmpty { Text("No sessions right now.").font(.pip(13)).foregroundStyle(Look.soft).frame(maxWidth: .infinity, minHeight: 36) }
                 }
             }
@@ -364,7 +366,7 @@ struct Settings: View {
             Switch("Quiet mode", "No movement and no sounds", $quiet)
             Switch("Open at login", "Blobkin is there when your Mac starts", loginSwitch($login))
             HStack {
-                Text(sky.city == nil ? "Blobkin never goes online." : "Only the weather is online, by [Open-Meteo](https://open-meteo.com).").tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
+                Text(sky.city == nil ? "Blobkin never goes online." : "Only weather and air are online, by [Open-Meteo](https://open-meteo.com).").tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
                 Spacer()
                 Pill("Quit Blobkin") { NSApp.terminate(nil) }
             }

@@ -9,12 +9,41 @@ public struct City: Codable, Equatable, Identifiable, Sendable {
 public struct Weather: Equatable, Sendable {
     public enum Kind: String, CaseIterable, Sendable { case sun, cloud, rain, snow }
     public var kind: Kind, celsius: Double, day: Bool, at: Date
-    public init(kind: Kind, celsius: Double, day: Bool, at: Date) { self.kind = kind; self.celsius = celsius; self.day = day; self.at = at }
+    /// Felt temperature, today's low and high, and today's chance of rain in percent.
+    public var feels: Double?, low: Double?, high: Double?, rain: Int?
+    public var air: Air?
+    public init(kind: Kind, celsius: Double, day: Bool, at: Date, feels: Double? = nil, low: Double? = nil, high: Double? = nil, rain: Int? = nil, air: Air? = nil) {
+        self.kind = kind; self.celsius = celsius; self.day = day; self.at = at
+        self.feels = feels; self.low = low; self.high = high; self.rain = rain; self.air = air
+    }
 
     /// "14°, bring an umbrella"
-    public func words(fahrenheit: Bool) -> String {
-        let t = Int((fahrenheit ? celsius * 9 / 5 + 32 : celsius).rounded())
-        return "\(t)°, " + [.sun: day ? "sunny" : "clear night", .cloud: "cloudy", .rain: "bring an umbrella", .snow: "scarf weather"][kind]!
+    public func words(fahrenheit f: Bool) -> String {
+        "\(Self.degrees(celsius, f)), " + (air?.mask == true ? "wear a mask" : [.sun: day ? "sunny" : "clear night", .cloud: "cloudy", .rain: "bring an umbrella", .snow: "scarf weather"][kind]!)
+    }
+    /// "Feels like 21°, today 15° to 21°, rain 4%"
+    public func more(fahrenheit f: Bool) -> String {
+        var out: [String] = []
+        if let feels { out.append("feels like \(Self.degrees(feels, f))") }
+        if let low, let high { out.append("today \(Self.degrees(low, f)) to \(Self.degrees(high, f))") }
+        if let rain { out.append("rain \(rain)%") }
+        let s = out.joined(separator: ", ")
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+    private static func degrees(_ c: Double, _ f: Bool) -> String { "\(Int((f ? c * 9 / 5 + 32 : c).rounded()))°" }
+}
+
+/// Air quality on the US scale (AQI): 0 to 50 is good, above 300 is hazardous.
+public struct Air: Equatable, Sendable {
+    public enum Level: Int, CaseIterable, Sendable { case good, moderate, sensitive, unhealthy, veryUnhealthy, hazardous }
+    public var aqi: Int, at: Date
+    public init(aqi: Int, at: Date) { self.aqi = aqi; self.at = at }
+
+    public var level: Level { Level(rawValue: [50, 100, 150, 200, 300].firstIndex { aqi <= $0 } ?? 5)! }
+    public var mask: Bool { level.rawValue >= Level.unhealthy.rawValue }
+    public var title: String { ["good", "moderate", "not great", "unhealthy", "very unhealthy", "hazardous"][level.rawValue] }
+    public var advice: String {
+        ["Fresh air! Open a window", "Fine for most people", "Take it easy outside if you’re sensitive", "Wear a mask outside, like me", "Better stay inside today", "Please stay inside"][level.rawValue]
     }
 }
 
@@ -25,7 +54,11 @@ public enum OpenMeteo {
         url("https://geocoding-api.open-meteo.com/v1/search", ["name": name, "count": "4", "language": "en", "format": "json"])
     }
     public static func weatherURL(_ c: City) -> URL {
-        url("https://api.open-meteo.com/v1/forecast", ["latitude": "\(c.lat)", "longitude": "\(c.lon)", "current": "temperature_2m,weather_code,is_day"])
+        url("https://api.open-meteo.com/v1/forecast", ["latitude": "\(c.lat)", "longitude": "\(c.lon)", "current": "temperature_2m,apparent_temperature,weather_code,is_day",
+             "daily": "temperature_2m_min,temperature_2m_max,precipitation_probability_max", "forecast_days": "1", "timezone": "auto"])
+    }
+    public static func airURL(_ c: City) -> URL {
+        url("https://air-quality-api.open-meteo.com/v1/air-quality", ["latitude": "\(c.lat)", "longitude": "\(c.lon)", "current": "us_aqi"])
     }
     private static func url(_ base: String, _ query: [String: String]) -> URL {
         var c = URLComponents(string: base)!
@@ -49,7 +82,14 @@ public enum OpenMeteo {
     public static func weather(_ data: Data, at: Date) -> Weather? {
         guard let d = (try? JSONSerialization.jsonObject(with: data)) as? JSON, let c = d.object("current"),
               let t = c["temperature_2m"] as? NSNumber, let code = c["weather_code"] as? NSNumber else { return nil }
-        return Weather(kind: kind(code.intValue), celsius: t.doubleValue, day: c.number("is_day") != 0, at: at)
+        func today(_ key: String) -> Double? { ((d.object("daily")?[key] as? [Any])?.first as? NSNumber)?.doubleValue }
+        return Weather(kind: kind(code.intValue), celsius: t.doubleValue, day: c.number("is_day") != 0, at: at, feels: (c["apparent_temperature"] as? NSNumber)?.doubleValue,
+                       low: today("temperature_2m_min"), high: today("temperature_2m_max"), rain: today("precipitation_probability_max").map { Int($0) })
+    }
+
+    public static func air(_ data: Data, at: Date) -> Air? {
+        guard let d = (try? JSONSerialization.jsonObject(with: data)) as? JSON, let n = d.object("current")?["us_aqi"] as? NSNumber else { return nil }
+        return Air(aqi: Int(n.doubleValue.rounded()), at: at)
     }
 
     /// WMO weather codes, as Open-Meteo lists them.

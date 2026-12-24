@@ -202,7 +202,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.mood) \(blob.coat) \(blob.hat) \(blob.weather?.kind.rawValue ?? "") \(blob.weather?.day == true) \(moving) \(scale)"
+        let new = "\(blob.mood) \(blob.coat) \(blob.hat) \(blob.weather?.kind.rawValue ?? "") \(blob.weather?.day == true) \(blob.weather?.air?.mask == true) \(moving) \(scale)"
         guard new != look else { return }
         look = new
         // One loop per mood. Most go up and come back the same way, so half of it is enough.

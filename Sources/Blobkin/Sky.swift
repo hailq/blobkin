@@ -1,13 +1,14 @@
 import BlobkinCore
 import SwiftUI
 
-/// Keeps the weather of the chosen city. Without a city it does nothing at all.
+/// Keeps the weather and air quality of the chosen city. Without a city it does nothing at all.
 @MainActor
 final class Sky: ObservableObject {
     @Published private(set) var city: City?
     @Published private(set) var results: [City] = []
     @Published private(set) var message: String?
     @Published private var latest: Weather?
+    @Published private var air: Air?
     private var tried = Date.distantPast, timer: Timer?
     private let fixed: Weather?
     private let web: URLSession = {
@@ -24,7 +25,13 @@ final class Sky: ObservableObject {
     }
 
     /// Old weather is worse than none, for example after a day offline.
-    var now: Weather? { fixed ?? latest.flatMap { Date().timeIntervalSince($0.at) < 3 * 3600 ? $0 : nil } }
+    var now: Weather? {
+        if let fixed { return fixed }
+        func fresh(_ at: Date) -> Bool { Date().timeIntervalSince(at) < 3 * 3600 }
+        guard var w = latest, fresh(w.at) else { return nil }
+        w.air = air.flatMap { fresh($0.at) ? $0 : nil }
+        return w
+    }
     var night: Bool { now.map { !$0.day } ?? !(6..<19).contains(Calendar.current.component(.hour, from: Date())) }
 
     func start() {
@@ -35,16 +42,18 @@ final class Sky: ObservableObject {
     }
 
     private func tick() {
-        guard let city, fixed == nil else { return }
-        // Every half hour, sooner after a failure.
-        let fresh = latest.map { Date().timeIntervalSince($0.at) < 1800 } ?? false
-        guard !fresh, Date().timeIntervalSince(tried) > 55 else { return }
+        guard let city, fixed == nil, Date().timeIntervalSince(tried) > 55 else { return }
+        // Every half hour, sooner after a failure. Each of the two still works when the other does not answer.
+        func old(_ at: Date?) -> Bool { at.map { Date().timeIntervalSince($0) > 1800 } ?? true }
+        let weather = old(latest?.at), air = old(self.air?.at)
+        guard weather || air else { return }
         tried = Date()
-        Task {
-            let data = await load(OpenMeteo.weatherURL(city))
-            guard self.city == city, let data, let w = OpenMeteo.weather(data, at: Date()) else { return }
-            latest = w
-        }
+        if weather { Task {
+            if let w = await load(OpenMeteo.weatherURL(city)).flatMap({ OpenMeteo.weather($0, at: Date()) }), self.city == city { latest = w }
+        } }
+        if air { Task {
+            if let a = await load(OpenMeteo.airURL(city)).flatMap({ OpenMeteo.air($0, at: Date()) }), self.city == city { self.air = a }
+        } }
     }
 
     func search(_ text: String) {
@@ -59,19 +68,55 @@ final class Sky: ObservableObject {
     }
 
     func pick(_ c: City) {
-        city = c; results = []; message = nil; latest = nil; tried = .distantPast
+        city = c; results = []; message = nil; latest = nil; air = nil; tried = .distantPast
         UserDefaults.standard.set(try? JSONEncoder().encode(c), forKey: Key.city)
         tick()
     }
 
     func forget() {
-        city = nil; latest = nil; results = []; message = nil
+        city = nil; latest = nil; air = nil; results = []; message = nil
         UserDefaults.standard.removeObject(forKey: Key.city)
     }
 
     private func load(_ url: URL) async -> Data? {
         guard let (data, answer) = try? await web.data(from: url), (answer as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return data
+    }
+}
+
+/// The city's weather and air on the Home page.
+struct SkyCard: View {
+    var city: City, weather: Weather
+    private static let colors: [UInt32] = [0x3fae6b, 0xe8b82e, 0xf08a3c, 0xd9445c, 0x8f5bbd, 0x7a2e3e]
+
+    var body: some View {
+        let f = Locale.current.measurementSystem == .us, more = weather.more(fahrenheit: f)
+        VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(city.name).font(.pip(14, .semibold)).lineLimit(1)
+                    Spacer(minLength: 6)
+                    Text(Weather(kind: weather.kind, celsius: weather.celsius, day: weather.day, at: weather.at).words(fahrenheit: f)).font(.pip(12, .semibold)).layoutPriority(1)
+                }
+                if !more.isEmpty { Text(more).font(.pip(12)).foregroundStyle(Look.soft) }
+            }
+            if let a = weather.air {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text("Air").font(.pip(12, .semibold))
+                        HStack(spacing: 3) {
+                            ForEach(0..<6, id: \.self) { i in Capsule().fill(Color(Self.colors[i]).opacity(i == a.level.rawValue ? 1 : 0.25)).frame(height: i == a.level.rawValue ? 9 : 5) }
+                        }
+                        .accessibilityHidden(true)
+                        Text("\(a.aqi), \(a.title)").font(.pip(12, .semibold)).fixedSize()
+                    }
+                    Text(a.advice).font(.pip(12)).foregroundStyle(Look.soft)
+                }
+                .help("US air quality index. Up to 50 is good, above 150 is unhealthy")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 9)
+        .background(Look.tile, in: RoundedRectangle(cornerRadius: 16)).accessibilityElement(children: .combine)
     }
 }
 
@@ -84,7 +129,7 @@ struct CityPicker: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Weather").font(.pip(13, .semibold))
+                    Text("Weather and air").font(.pip(13, .semibold))
                     Text(sky.city.map { "In \($0.name)" + ($0.region.isEmpty ? "" : ", \($0.region)") } ?? "Looked up at open-meteo.com")
                         .font(.pip(12)).foregroundStyle(Look.soft).lineLimit(1)
                 }
