@@ -7,6 +7,7 @@ import UserNotifications
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let askedNotify = "askedNotify", askedHelper = "askedHelper"
+    static let hat = "hat", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY"
     /// The step of the first run, past the last one when it is over.
     static let welcome = "welcome"
 }
@@ -19,6 +20,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     @Published var notificationsBlocked = false
     var onChange: () -> Void = {}
 
+    let sky: Sky
     private let demo: Snapshot?
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
@@ -33,6 +35,9 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     init(demo: Snapshot? = nil) {
         self.demo = demo
+        let night = option("--weather")?.hasSuffix("-night") == true
+        let kind = option("--weather").flatMap { Weather.Kind(rawValue: $0.replacingOccurrences(of: "-night", with: "")) }
+        sky = Sky(fixed: kind.map { Weather(kind: $0, celsius: $0 == .snow ? -1 : 14, day: !night, at: Date()) })
         super.init()
         snapshot = demo
     }
@@ -41,6 +46,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         // Notifications need a real app bundle. The bare program (used for tests) goes without.
         if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
         guard demo == nil else { return }
+        sky.start()
         if let program = Self.helperProgram { Helper(places).update(from: program) }
         checkHelper()
         engine = Engine(places)

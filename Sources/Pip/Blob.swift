@@ -45,6 +45,9 @@ struct Blob {
     var mood: Mood, coat: Coat, time: Double? = nil, hop: Double = 0
     /// Menu bar size: bolder features, no small details.
     var tiny = false
+    var hat = Hat.none, weather: Weather? = nil
+    /// Eyes shut or open. Nil lets `time` decide.
+    var blink: Bool? = nil
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
     static let tinyBox = CGRect(x: 4, y: 28, width: 192, height: 154)
@@ -111,7 +114,7 @@ struct Blob {
 
         if !tiny { for x: CGFloat in [56, 144] { oval(a, x, 122, 10, 7, Color(0xff7a9c).opacity(0.55)) } }
         var eyes = a
-        if let time, time.truncatingRemainder(dividingBy: 4.6) < 0.14 { eyes.translateBy(x: 0, y: 104); eyes.scaleBy(x: 1, y: 0.1); eyes.translateBy(x: 0, y: -104) }
+        if blink ?? (time.map { $0.truncatingRemainder(dividingBy: 4.6) < 0.14 } ?? false) { eyes.translateBy(x: 0, y: 104); eyes.scaleBy(x: 1, y: 0.1); eyes.translateBy(x: 0, y: -104) }
         func open(_ y: CGFloat, _ r: CGFloat) {
             for x: CGFloat in [76, 124] { oval(eyes, x, y, r * (tiny ? 1.35 : 1), r * (tiny ? 1.35 : 1), ink); if !tiny { oval(eyes, x - 3, y - 3, 3, 3, .white) } }
         }
@@ -133,26 +136,40 @@ struct Blob {
             a.fill(Path(svg: "M150 58q14 18 0 22q-14-4 0-22Z"), with: .color(Color(0x6fb6f2)))
         case .nap: arcs(10); line(a, "M95 124q5 5 10 0", ink, 5.5 * bold)
         }
+        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, mood: mood, a) } }
     }
 
-    @MainActor func image(_ size: CGSize, scale: CGFloat = 2) -> NSImage {
-        let r = ImageRenderer(content: Canvas { c, s in draw(c, in: CGRect(origin: .zero, size: s)) }.frame(width: size.width, height: size.height))
+    @MainActor func image(_ size: CGSize, scale: CGFloat = 2, headroom: CGFloat = 0) -> NSImage {
+        let r = ImageRenderer(content: Canvas { c, s in draw(c, in: CGRect(x: 0, y: headroom, width: s.width, height: s.height - headroom)) }.frame(width: size.width, height: size.height))
         r.scale = scale
         return r.nsImage ?? NSImage(size: size)
     }
 }
 
-/// The hills behind Pip. Day or night follows the clock.
+/// The hills behind Pip, with the weather if it is known.
 struct Scene {
-    var night: Bool
+    var night: Bool, kind: Weather.Kind? = nil, time: Double? = nil
     func draw(_ g: GraphicsContext, _ s: CGSize) {
-        let c: [UInt32] = night ? [0x3b2a6b, 0x8a5a9c, 0xfff1c9, 0x5d4486, 0x46336f] : [0xffb9a8, 0xffe7c2, 0xffd166, 0xf79db0, 0xec7f9d]
-        let all = CGRect(origin: .zero, size: s)
+        // Sky top and bottom, sun, two hills.
+        let c: [UInt32] = night ? [0x3b2a6b, 0x8a5a9c, 0xfff1c9, 0x5d4486, 0x46336f]
+            : kind == .rain ? [0x93a9cf, 0xd9d3e6, 0xe9e4f0, 0xa9a3cf, 0x8d89bd]
+            : kind == .snow ? [0xa8cdee, 0xf3e6f2, 0xfff6e0, 0xe3e4f6, 0xc9cbe8]
+            : [0xffb9a8, 0xffe7c2, 0xffd166, 0xf79db0, 0xec7f9d]
+        let all = CGRect(origin: .zero, size: s), wet = kind == .rain || kind == .snow
         g.fill(Path(all), with: .linearGradient(Gradient(colors: [Color(c[0]), Color(c[1])]), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)))
-        if night { for i in 0..<14 { g.fill(Path(ellipseIn: CGRect(x: CGFloat(i * 61 % 100) / 100 * s.width, y: CGFloat(8 + i * 37 % 70) / 100 * s.height * 0.8, width: 2.5, height: 2.5)), with: .color(Color(c[2]))) } }
+        if night, !wet { for i in 0..<14 { g.fill(Path(ellipseIn: CGRect(x: CGFloat(i * 61 % 100) / 100 * s.width, y: CGFloat(8 + i * 37 % 70) / 100 * s.height * 0.8, width: 2.5, height: 2.5)), with: .color(Color(c[2]))) } }
         let r = s.height * 0.13, sun = CGPoint(x: s.width * 0.1 + r * 0.4, y: s.height * 0.24)
-        g.fill(Path(ellipseIn: CGRect(x: sun.x - r, y: sun.y - r, width: r * 2, height: r * 2)), with: .color(Color(c[2])))
-        if night { g.fill(Path(ellipseIn: CGRect(x: sun.x - r * 0.45, y: sun.y - r * 1.15, width: r * 1.8, height: r * 1.8)), with: .color(Color(0x43306f))) }
+        if !wet {
+            g.fill(Path(ellipseIn: CGRect(x: sun.x - r, y: sun.y - r, width: r * 2, height: r * 2)), with: .color(Color(c[2])))
+            if night { g.fill(Path(ellipseIn: CGRect(x: sun.x - r * 0.45, y: sun.y - r * 1.15, width: r * 1.8, height: r * 1.8)), with: .color(Color(0x43306f))) }
+        }
+        if kind != nil, kind != .sun {
+            for (x, y, k) in [(0.02, 0.06, 0.42), (0.40, 0.02, 0.32), (0.74, 0.07, 0.46)] as [(CGFloat, CGFloat, CGFloat)] {
+                var cloud = g
+                cloud.translateBy(x: x * s.width, y: y * s.height); cloud.scaleBy(x: k * s.height / 152, y: k * s.height / 152)
+                cloud.fill(Path(svg: "M0 40Q-4 12 26 14Q38 -14 70 0Q98 -12 108 16Q136 14 134 40Z"), with: .color(.white.opacity(night ? 0.3 : 0.85)))
+            }
+        }
         func hill(_ y0: CGFloat, _ c1: CGFloat, _ y1: CGFloat, _ color: Color) {
             var p = Path(); p.move(to: CGPoint(x: 0, y: y0 * s.height))
             p.addQuadCurve(to: CGPoint(x: s.width, y: y1 * s.height), control: CGPoint(x: s.width * 0.4, y: c1 * s.height))
@@ -160,6 +177,14 @@ struct Scene {
             g.fill(p, with: .color(color))
         }
         hill(0.72, 0.42, 0.76, Color(c[3])); hill(0.86, 0.72, 0.8, Color(c[4]))
+        guard wet else { return }
+        for i in 0..<30 {
+            let rain = kind == .rain, seconds = rain ? 0.9 + Double(i % 4) * 0.15 : 6 + Double(i % 5)
+            let fall = ((time ?? 0) / seconds + Double(i) * 0.37).truncatingRemainder(dividingBy: 1)
+            let p = CGPoint(x: CGFloat(i * 61 % 100) / 100 * s.width + 4, y: fall * (s.height + 20) - 14)
+            let size = rain ? CGSize(width: 2, height: 11) : CGSize(width: 5, height: 5)
+            g.fill(Path(roundedRect: CGRect(origin: p, size: size), cornerRadius: size.width / 2), with: .color(rain ? Color(0x6f9fe0).opacity(0.8) : .white))
+        }
     }
 }
 

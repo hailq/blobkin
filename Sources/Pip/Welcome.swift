@@ -12,6 +12,7 @@ struct Welcome: View {
     @AppStorage(Key.coat) private var coat = Coat.mint
     @AppStorage(Key.quiet) private var quiet = false
     @AppStorage(Key.notify) private var notify = false
+    @AppStorage(Key.pet) private var pet = false
     @AppStorage(Key.askedNotify) private var askedNotify = false
     @AppStorage(Key.askedHelper) private var askedHelper = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -93,6 +94,8 @@ struct Welcome: View {
             Switch("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
             Switch("Open at login", "I’m there when your Mac starts", loginSwitch($login))
+            Switch("Desktop pet", "I can also sit on your desktop", $pet)
+            CityPicker(sky: store.sky)
         }
     }
 

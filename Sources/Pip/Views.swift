@@ -25,7 +25,7 @@ func ago(_ since: Millis, now: Millis) -> String {
 }
 func compact(_ n: Double) -> String { n < 1000 ? "\(Int(n))" : n < 999_500 ? "\(Int((n / 1000).rounded()))K" : String(format: "%.1fM", n / 1e6) }
 
-enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", settings = "Settings" }
+enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", outfits = "Outfits", settings = "Settings" }
 
 struct PipWindow: View {
     @ObservedObject var store: Store
@@ -33,7 +33,7 @@ struct PipWindow: View {
     var still = false // for pictures
     @AppStorage(Key.welcome) private var welcome = 1
 
-    static let size = CGSize(width: 340, height: 520)
+    static let size = CGSize(width: 340, height: 560)
 
     var body: some View {
         Group { if welcome <= Welcome.steps && !store.isDemo { Welcome(store: store, step: $welcome) } else { pages } }
@@ -44,12 +44,13 @@ struct PipWindow: View {
 
     private var pages: some View {
         VStack(spacing: 0) {
-            Header(store: store, still: still)
+            Header(store: store, sky: store.sky, still: still)
             Group {
                 switch page {
                 case .home: Home(store: store)
                 case .tokens: Tokens(store: store)
-                case .settings: Settings(store: store)
+                case .outfits: Outfits(store: store)
+                case .settings: Settings(store: store, sky: store.sky)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -71,17 +72,16 @@ struct PipWindow: View {
 
 struct Header: View {
     @ObservedObject var store: Store
+    @ObservedObject var sky: Sky
     var still: Bool
-    @AppStorage(Key.coat) private var coat = Coat.mint
     @AppStorage(Key.quiet) private var quiet = false
-    @AppStorage(Key.name) private var name = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var booped: Date?
     @State private var boops = 0
 
     private var words: (String, String) {
         guard let s = store.snapshot else { return ("Waking up…", "Reading the last three weeks.") }
-        if booped != nil { return (["Boop!", "Hee hee!", "I’m \(name.isEmpty ? "Pip" : name)!", "Again, again!"][boops % 4], "That tickles.") }
+        if booped != nil { return (LivePip.giggle(boops), "That tickles.") }
         switch store.mood {
         case .happy: return s.limits.isEmpty && s.active.isEmpty ? ("Hello!", "Start Claude Code or Codex and I’ll watch.") : ("All calm!", "A good time for something big.")
         case .focus: return ("Shh, we’re working", "Nothing needs you right now.")
@@ -95,19 +95,14 @@ struct Header: View {
     }
 
     var body: some View {
-        let night = !(6..<19).contains(Calendar.current.component(.hour, from: Date(timeIntervalSince1970: store.now / 1000)))
-        let moving = !still && !quiet && !reduceMotion
+        let falling = !still && !quiet && !reduceMotion && (sky.now?.kind == .rain || sky.now?.kind == .snow)
         ZStack(alignment: .topTrailing) {
-            Canvas { g, s in Scene(night: night).draw(g, s) }
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: !falling)) { time in
+                Canvas { g, s in Scene(night: sky.night, kind: sky.now?.kind, time: falling ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, s) }
+            }
             HStack(spacing: 0) {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { time in
-                    Canvas { g, s in
-                        let hop = booped.map { min(1, time.date.timeIntervalSince($0) / 0.5) } ?? 0
-                        Blob(mood: store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0)
-                            .draw(g, in: CGRect(origin: .zero, size: s))
-                    }
-                }
-                .frame(width: 142, height: 136)
+                LivePip(store: store, sky: sky, booped: booped, moving: !still, headroom: 16)
+                .frame(width: 142, height: 152)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     let t = Date()
@@ -129,8 +124,19 @@ struct Header: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
+                .padding(.top, 2)
             }
-            .padding(.trailing, 14).padding(.top, 10)
+            .padding(.trailing, 14)
+            if let w = sky.now, let city = sky.city {
+                HStack(spacing: 4) {
+                    Image(systemName: [.sun: w.day ? "sun.max.fill" : "moon.fill", .cloud: "cloud.fill", .rain: "umbrella.fill", .snow: "snowflake"][w.kind]!).accessibilityHidden(true)
+                    Text(city.name)
+                    Text(w.words(fahrenheit: Locale.current.measurementSystem == .us)).layoutPriority(1)
+                }
+                .accessibilityElement(children: .combine)
+                    .font(.pip(11, .medium)).lineLimit(1).padding(.horizontal, 8).frame(height: 20).background(Look.card, in: Capsule())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(.trailing, 10).padding(.bottom, 6).padding(.leading, 130)
+            }
         }
         .frame(height: 152).clipped()
     }
@@ -339,6 +345,8 @@ struct Tokens: View {
 
 struct Settings: View {
     @ObservedObject var store: Store
+    @ObservedObject var sky: Sky
+    @AppStorage(Key.pet) private var pet = false
     @AppStorage(Key.exact) private var exact = false
     @AppStorage(Key.quiet) private var quiet = false
     @AppStorage(Key.notify) private var notify = false
@@ -347,19 +355,16 @@ struct Settings: View {
     var body: some View {
         ScrollView {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                NameField().frame(maxWidth: 110)
-                Spacer()
-                CoatPicker(store: store)
-            }
             Switch("Refill times", "When each limit fills up again", $exact)
             Switch("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
             if let on = store.helperOn { Switch("Claude helper", store.helperText, Binding(get: { on }, set: { store.setHelper($0) })) }
+            Switch("Desktop pet", "Drag me around, or click for a boop", $pet)
+            CityPicker(sky: sky)
             Switch("Quiet mode", "No movement and no sounds", $quiet)
             Switch("Open at login", "Pip is there when your Mac starts", loginSwitch($login))
             HStack {
-                Text("Pip never goes online.").font(.pip(12)).foregroundStyle(Look.soft)
+                Text(sky.city == nil ? "Pip never goes online." : "Only the weather is online, by [Open-Meteo](https://open-meteo.com).").tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
                 Spacer()
                 Pill("Quit Pip") { NSApp.terminate(nil) }
             }

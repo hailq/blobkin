@@ -272,6 +272,20 @@ final class PipCoreTests: XCTestCase {
         XCTAssertNil(snapshot().jar(.codex, at: t0))
     }
 
+    func testWeather() {
+        let found = OpenMeteo.cities(Data(#"{"results":[{"name":"London","latitude":51.50853,"longitude":-0.12574,"country":"United Kingdom","admin1":"England"},{"name":"Singapore","latitude":1.29,"longitude":103.85,"country":"Singapore"},{"name":"Singapore","latitude":1.3,"longitude":103.8,"country":"Singapore"}]}"#.utf8))
+        XCTAssertEqual(found, [City(name: "London", region: "England, United Kingdom", lat: 51.51, lon: -0.13), City(name: "Singapore", region: "", lat: 1.29, lon: 103.85)])
+        XCTAssertEqual(OpenMeteo.cities(Data(#"{"generationtime_ms":0.1}"#.utf8)), [])
+        XCTAssertNil(OpenMeteo.cities(Data("<html>".utf8)))
+        XCTAssertEqual(OpenMeteo.searchURL("São Paulo & co").query(percentEncoded: true)?.contains("name=S%C3%A3o%20Paulo%20%26%20co"), true)
+        let at = Date(timeIntervalSince1970: 0)
+        let w = OpenMeteo.weather(Data(#"{"current":{"temperature_2m":11.3,"weather_code":61,"is_day":0}}"#.utf8), at: at)
+        XCTAssertEqual(w, Weather(kind: .rain, celsius: 11.3, day: false, at: at))
+        XCTAssertEqual(w?.words(fahrenheit: false), "11°, bring an umbrella"); XCTAssertEqual(w?.words(fahrenheit: true), "52°, bring an umbrella")
+        XCTAssertNil(OpenMeteo.weather(Data(#"{"error":true}"#.utf8), at: at))
+        XCTAssertEqual([0, 3, 45, 65, 75, 82, 86, 95].map(OpenMeteo.kind), [.sun, .cloud, .cloud, .rain, .snow, .rain, .snow, .rain])
+    }
+
     func testMoods() {
         XCTAssertEqual(Mood(snapshot(), now: t0), .happy)
         XCTAssertEqual(Mood(snapshot([.working], [limit(40)]), now: t0), .focus)

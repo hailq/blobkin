@@ -31,7 +31,7 @@ enum Demo {
         func rep(_ image: NSImage) -> NSBitmapImageRep { NSBitmapImageRep(data: image.tiffRepresentation!)! }
         let icon = ImageRenderer(content: AppIcon()); save(rep(icon.nsImage!), "icon")
         for m in Mood.allCases { save(rep(Blob(mood: m, coat: .mint, tiny: true).image(CGSize(width: 24, height: 19), scale: 2)), "bar-\(m)") }
-        for (m, page, dark) in Mood.allCases.map({ ($0, Page.home, false) }) + [(.focus, .tokens, false), (.focus, .settings, false), (.wave, .home, true), (.focus, .tokens, true)] {
+        for (m, page, dark) in Mood.allCases.map({ ($0, Page.home, false) }) + [(.focus, .tokens, false), (.focus, .settings, false), (.happy, .outfits, false), (.wave, .home, true), (.focus, .tokens, true)] {
             let host = NSHostingView(rootView: PipWindow(store: Store(demo: snapshot(m)), page: page, still: true))
             let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: PipWindow.size), styleMask: .borderless, backing: .buffered, defer: false)
             w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)

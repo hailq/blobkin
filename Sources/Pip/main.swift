@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var panel: Panel?, clicks: Any?, closedAt = Date.distantPast
     private var shown = ""
+    private lazy var pet = Pet(store: store) { [weak self] in if self?.panel == nil { self?.toggle() } }
+    private let testing = option("--selfie") != nil
 
     init(demo: Mood?) { store = Store(demo: demo.map { Demo.snapshot($0) }) }
 
@@ -30,10 +32,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.imagePosition = .imageLeading
-        store.onChange = { [weak self] in self?.updateIcon() }
+        store.onChange = { [weak self] in self?.updateIcon(); self?.pet.update() }
         store.onShow = { [weak self] in self?.close() }
         store.start()
         updateIcon()
+        _ = Together.days // the first day counts from here
+        pet.update()
+        if args.contains("--watch-pet") {
+            // Proof that the pet moves: which of its pictures shows, ten times in two seconds.
+            for i in 1...10 { DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(i) * 0.2) { [self] in print(pet.frame, terminator: i < 10 ? ", " : "\n"); if i == 10 { NSApp.terminate(nil) } } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [self] in
+                for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    guard let w = pet.body, let e = NSEvent.mouseEvent(with: t, location: CGPoint(x: 75, y: 60), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+                    w.sendEvent(e)
+                }
+                print("after a click it says: \(pet.saying ?? "nothing")")
+            }
+        }
         if let file = option("--selfie") { selfie(file, after: option("--after").flatMap(Double.init) ?? 6) }
         else if !store.isDemo, UserDefaults.standard.object(forKey: Key.welcome) == nil || UserDefaults.standard.integer(forKey: Key.welcome) <= Welcome.steps {
             // First run: say hello without waiting for a click. The menu bar needs a moment to place the icon.
@@ -46,26 +61,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggle()
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
             if panel == nil { toggle() }
-            // Clicks at x,y from the window's bottom left corner, then keys, through the same queue as real ones.
+            // Clicks at x,y from the window's bottom left corner, through the same queue as real ones.
             var wait = 0.0
             func later(_ make: @escaping (Int) -> NSEvent?) {
                 wait += 0.15
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in if let p = panel, let e = make(p.windowNumber) { NSApp.postEvent(e, atStart: false) } }
             }
-            for c in (option("--click") ?? "").split(separator: "/") {
-                let xy = c.split(separator: ",").compactMap { Double($0) }
-                guard xy.count == 2 else { continue }
-                for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                    later { NSEvent.mouseEvent(with: t, location: CGPoint(x: xy[0], y: xy[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: $0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) }
+            func click(_ flag: String) {
+                for c in (option(flag) ?? "").split(separator: "/") {
+                    let xy = c.split(separator: ",").compactMap { Double($0) }
+                    guard xy.count == 2 else { continue }
+                    for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        later { NSEvent.mouseEvent(with: t, location: CGPoint(x: xy[0], y: xy[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: $0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) }
+                    }
                 }
             }
-            for c in option("--type") ?? "" {
-                later { NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: $0, context: nil, characters: String(c), charactersIgnoringModifiers: String(c), isARepeat: false, keyCode: 0) }
+            click("--click")
+            if let text = option("--type") {
+                // Straight into the field that was clicked, so the keyboard stays with the person at the Mac.
+                wait += 0.3
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
+                    guard let e = panel?.firstResponder as? NSTextView else { print("no field"); return }
+                    e.insertText(text, replacementRange: e.selectedRange()); e.doCommand(by: #selector(NSResponder.insertNewline))
+                }
+                wait += 2.5
             }
+            click("--then")
             DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.5) { [self] in
-                if let v = panel?.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                if let i = pet.portrait { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: "-pet.png"))) }
+                for (window, name) in [(panel, ""), (pet.bubble, "-bubble")] as [(NSPanel?, String)] {
+                    guard let v = window?.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
                     v.cacheDisplay(in: v.bounds, to: r)
-                    try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file))
+                    try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: name + ".png")))
                 }
                 print("menu bar: \(shown), title '\(item.button?.title ?? "")', at \(item.button?.window?.frame ?? .zero), window open \(panel?.isVisible == true)")
                 NSApp.terminate(nil)
@@ -97,8 +124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let screen = (bar.screen ?? NSScreen.main)?.frame ?? .zero
         let x = min(max(bar.frame.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
         p.setFrame(CGRect(x: x, y: bar.frame.minY - 6 - size.height, width: size.width, height: size.height), display: true)
-        p.makeKeyAndOrderFront(nil)
         panel = p
+        // Tests stay out of sight and leave the keyboard alone.
+        if testing { p.setFrameOrigin(CGPoint(x: -9000, y: 200)); p.orderFrontRegardless(); return }
+        p.makeKeyAndOrderFront(nil)
         item.button?.highlight(true)
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
     }
