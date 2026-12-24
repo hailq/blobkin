@@ -14,7 +14,7 @@ enum Demo {
         case .happy, .nap: sessions = []
         case .focus, .hungry: sessions = [work, s("billing-api", .working, "Working", 21, .codex)]
         case .wave: sessions = [s("storefront", .needs, "Wants to run a command", 3), work]
-        case .cheer: sessions = [work, s("mobile-app", .finished, "Finished", 1)]
+        case .cheer: sessions = [work, s("mobile-app", .finished, "Finished", 1, .codex)]
         }
         let used: Double = [.happy: 8, .hungry: 86, .nap: 100][m] ?? 42
         let week = [[210, 90], [340, 120], [180, 260], [60, 20], [30, 0], [420, 150], [290, 110]].enumerated().map { DayTokens(start: startOfDay(now, back: 6 - $0), claude: Double($1[0]) * 1000, codex: Double($1[1]) * 1000) }

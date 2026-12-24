@@ -3,7 +3,7 @@
 A small menu bar friend for the Mac that watches your Claude Code and Codex sessions. Blobkin is the app, and Pip is the blob who lives in it, until you pick another name.
 
 - Pip's face shows what is going on: calm, working, needs you, finished, low on cookies, out of cookies.
-- Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week.
+- Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week. Claude is pink with chocolate chip cookies, Codex violet with blueberry ones.
 - Outfits: five colors, a name, and hats that arrive with the days you spend together, never with tokens.
 - Weather and air quality, if you pick a city: rain, snow and night around Pip, with an umbrella, a scarf or sunglasses to match, and a mask when the air is unhealthy (US index above 150).
 - Desktop pet, if you switch it on: drag it, click it for a boop, right-click for its menu. It tells you when a session needs you.

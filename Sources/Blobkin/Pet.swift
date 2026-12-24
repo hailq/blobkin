@@ -270,7 +270,7 @@ private struct Bubble: View {
     var body: some View {
         VStack(spacing: 6) {
             VStack(spacing: 1) {
-                if let t = say.title { Text(t).font(.pip(13, .bold)).lineLimit(1) }
+                if let t = say.title { HStack(spacing: 5) { if let p = say.session?.provider { Badge(provider: p, size: 17) }; Text(t).font(.pip(13, .bold)).lineLimit(1) } }
                 Text(say.text).font(.pip(13)).lineLimit(2)
             }
             .multilineTextAlignment(.center)

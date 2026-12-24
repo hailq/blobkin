@@ -10,6 +10,23 @@ enum Look {
     static let hot = mix(0xc62f63, 0xff9dbb), onHot = mix(0xffffff, 0x43203f), line = mix(0xe3b5aa, 0x7a5f92)
     static let butter = mix(0xffe39a, 0x6b5324), mint = mix(0xc3f0dd, 0x245748), lilac = mix(0xe2d8ff, 0x51408a)
     static let claude = Color(0xef6f8f), codex = Color(0x7f78dd)
+    static let claudeTile = mix(0xffe1e8, 0x5c2f4f), codexTile = mix(0xe8e5ff, 0x3d3a78)
+}
+
+/// Claude is pink with a sparkle and chocolate chip cookies, Codex violet with a code sign and blueberry ones.
+/// These are Blobkin's own signs, not the companies' logos.
+extension Provider {
+    var color: Color { self == .claude ? Look.claude : Look.codex }
+    var tile: Color { self == .claude ? Look.claudeTile : Look.codexTile }
+    var symbol: String { self == .claude ? "sparkle" : "chevron.left.forwardslash.chevron.right" }
+}
+
+struct Badge: View {
+    var provider: Provider, size: CGFloat = 22
+    var body: some View {
+        Image(systemName: provider.symbol).font(.system(size: size * (provider == .claude ? 0.6 : 0.42), weight: .bold)).foregroundStyle(.white)
+            .frame(width: size, height: size).background(provider.color, in: RoundedRectangle(cornerRadius: size * 0.32)).accessibilityHidden(true)
+    }
 }
 extension Font {
     static func pip(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .rounded) }
@@ -152,6 +169,7 @@ struct Home: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
+                if let w = sky.now, let c = sky.city { SkyCard(city: c, weather: w) }
                 if let s = store.snapshot {
                     if store.offerHelper && !askedHelper {
                         VStack(alignment: .leading, spacing: 8) {
@@ -180,12 +198,11 @@ struct Home: View {
                     ForEach([Provider.claude, .codex], id: \.self) { p in
                         if let l = s.jar(p, at: store.now) { Jar(provider: p, limits: s.limits.filter { $0.provider == p }, jar: l, now: store.now) }
                         else if s.active.contains(p) {
-                            Text("I can’t see \(p.name)’s cookies yet.").font(.pip(13)).foregroundStyle(Look.soft)
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.tile, in: RoundedRectangle(cornerRadius: 16))
+                            HStack(spacing: 6) { Badge(provider: p); Text("I can’t see \(p.name)’s cookies yet.").font(.pip(13)).foregroundStyle(Look.soft) }
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(p.tile, in: RoundedRectangle(cornerRadius: 16))
                         }
                     }
                     ForEach(others) { Row(store: store, session: $0) }
-                    if let w = sky.now, let c = sky.city { SkyCard(city: c, weather: w) }
                     if store.visible.isEmpty { Text("No sessions right now.").font(.pip(13)).foregroundStyle(Look.soft).frame(maxWidth: .infinity, minHeight: 36) }
                 }
             }
@@ -212,9 +229,10 @@ struct Row: View {
     var body: some View {
         let s = session, needs = s.state == .needs && !s.limitReached
         HStack(spacing: 8) {
+            Badge(provider: s.provider, size: 26)
             VStack(alignment: .leading, spacing: 1) {
                 Text(s.name).font(.pip(14, .semibold)).lineLimit(1)
-                Text("\(s.detail), \(ago(s.since, now: store.now))").font(.pip(12)).lineLimit(1)
+                Text("\(s.detail), \(ago(s.since, now: store.now))").font(.pip(12)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             if s.state != .working {
@@ -222,8 +240,8 @@ struct Row: View {
                 else { Pill("Got it") { store.dismiss(s) } }
             }
         }
-        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 7).frame(minHeight: 46)
-        .background(needs ? Look.butter : s.state == .working ? Look.lilac : s.limitReached ? Look.tile : Look.mint, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 7).frame(minHeight: 46)
+        .background(needs ? Look.butter : s.state == .working || s.limitReached ? Look.tile : Look.mint, in: RoundedRectangle(cornerRadius: 16))
         .help("\(s.name), a \(s.provider.name) session in \(s.project)")
     }
 }
@@ -243,7 +261,8 @@ struct Jar: View {
         let left = jar.left(at: now)
         Button { details.toggle() } label: {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(spacing: 6) {
+                    Badge(provider: provider)
                     Text(provider.name).font(.pip(14, .semibold))
                     if let age { Text(age).font(.pip(11)).foregroundStyle(Look.soft) }
                     Spacer(minLength: 4)
@@ -251,7 +270,7 @@ struct Jar: View {
                 }
                 Canvas { g, s in
                     let w = min(s.height, s.width / 10 - 4), step = (s.width - w) / 9
-                    for i in 0..<10 { Cookie.draw(g, CGRect(x: CGFloat(i) * step, y: (s.height - w) / 2, width: w, height: w), part: left / 10 - Double(i)) }
+                    for i in 0..<10 { Cookie.draw(g, CGRect(x: CGFloat(i) * step, y: (s.height - w) / 2, width: w, height: w), part: left / 10 - Double(i), berry: provider == .codex) }
                 }
                 .frame(height: 24)
                 ForEach(limits.filter { $0 != jar }, id: \.label) { l in
@@ -259,7 +278,7 @@ struct Jar: View {
                         Text(l.label)
                         GeometryReader { g in
                             Capsule().fill(Look.line.opacity(0.45))
-                            Capsule().fill(Color(0xd98f4e)).frame(width: max(5, g.size.width * l.left(at: now) / 100))
+                            Capsule().fill(provider.color).frame(width: max(5, g.size.width * l.left(at: now) / 100))
                         }
                         .frame(height: 5)
                         Text(percent(l)).monospacedDigit()
@@ -271,7 +290,7 @@ struct Jar: View {
                         .font(.pip(12)).foregroundStyle(Look.soft).padding(.top, 2)
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 9).background(Look.tile, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+            .padding(.horizontal, 12).padding(.vertical, 9).background(provider.tile, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(details ? "Hide refill times" : "Show refill times")
@@ -281,15 +300,16 @@ struct Jar: View {
 
 enum Cookie {
     /// `part`: 1 or more is a whole cookie, between 0 and 1 a bitten one, 0 or less an empty spot.
-    static func draw(_ context: GraphicsContext, _ r: CGRect, part: Double) {
+    static func draw(_ context: GraphicsContext, _ r: CGRect, part: Double, berry: Bool = false) {
+        let (dough, shade, chip): (UInt32, UInt32, UInt32) = berry ? (0xa79be8, 0x8378cf, 0x3b3480) : (0xd98f4e, 0xb96f33, 0x5b2f24)
         var g = context
         g.translateBy(x: r.minX, y: r.minY); g.scaleBy(x: r.width / 24, y: r.height / 24)
         func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
         if part < 0.1 { g.stroke(dot(12, 12, 9.5), with: .color(Look.line), style: StrokeStyle(lineWidth: 1.6, dash: [3, 3])); return }
         g.drawLayer { c in
-            c.fill(dot(12, 12, 11), with: .color(Color(0xd98f4e)))
-            c.fill(Path(svg: "M17 3Q24 8 22 15Q18 23 8 22.300Q18 14 17 3Z"), with: .color(Color(0xb96f33)))
-            for (x, y, r) in [(8, 8, 2), (13, 13, 2.1), (7, 15, 1.6), (15.5, 7.5, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { c.fill(dot(x, y, r), with: .color(Color(0x5b2f24))) }
+            c.fill(dot(12, 12, 11), with: .color(Color(dough)))
+            c.fill(Path(svg: "M17 3Q24 8 22 15Q18 23 8 22.300Q18 14 17 3Z"), with: .color(Color(shade)))
+            for (x, y, r) in [(8, 8, 2), (13, 13, 2.1), (7, 15, 1.6), (15.5, 7.5, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { c.fill(dot(x, y, r), with: .color(Color(chip))) }
             if part < 1 { 
                 // More bites as the cookie goes.
                 c.blendMode = .destinationOut
@@ -330,7 +350,7 @@ struct Tokens: View {
                     }
                 }
                 .frame(height: 122).padding(8).background(Look.tile, in: RoundedRectangle(cornerRadius: 16))
-                HStack(spacing: 14) { key("Claude", Look.claude); key("Codex", Look.codex) }
+                HStack(spacing: 14) { ForEach([Provider.claude, .codex], id: \.self) { p in HStack(spacing: 5) { Badge(provider: p, size: 16); Text(p.name).font(.pip(12)) } } }
                 if !s.projects.isEmpty {
                     VStack(spacing: 5) {
                         Text("Busiest projects this week").font(.pip(13, .semibold)).frame(maxWidth: .infinity, alignment: .leading)
@@ -342,7 +362,6 @@ struct Tokens: View {
         }
     }
     private func name(_ d: DayTokens, _ w: Date.FormatStyle.Symbol.Weekday) -> String { Date(timeIntervalSince1970: d.start / 1000 + 3600).formatted(.dateTime.weekday(w)) }
-    private func key(_ t: String, _ c: Color) -> some View { HStack(spacing: 5) { RoundedRectangle(cornerRadius: 4).fill(c).frame(width: 11, height: 11); Text(t).font(.pip(12)) } }
 }
 
 struct Settings: View {
