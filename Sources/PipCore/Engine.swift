@@ -1,23 +1,31 @@
 import Foundation
+import PipNotes
 
 /// Turns the files on this Mac into one snapshot. Reads only, never writes, never uses the network.
 /// Not thread-safe: call it from one queue.
 public final class Engine {
     public struct Places {
-        public var claude: String, codex: String, helper: String
+        public var claude: String, codex: String
+        /// Pip's own folder, AI Cockpit's folder, and Claude Code's settings.
+        public var own: String, cockpit: String, settings: String
         public init(env: [String: String] = ProcessInfo.processInfo.environment, home: String = NSHomeDirectory()) {
             claude = (env["CLAUDE_CONFIG_DIR"] ?? home + "/.claude") + "/projects"
             codex = (env["CODEX_HOME"] ?? home + "/.codex") + "/sessions"
-            // For now Pip shares the notes AI Cockpit's helper already writes.
-            helper = env["COCKPIT_HOME"] ?? home + "/.ai-cockpit"
+            own = env["PIP_HOME"] ?? home + "/Library/Application Support/Pip"
+            cockpit = env["COCKPIT_HOME"] ?? home + "/.ai-cockpit"
+            settings = (env["CLAUDE_CONFIG_DIR"] ?? home + "/.claude") + "/settings.json"
         }
-        public var watched: [String] { [claude, codex, helper + "/events", helper + "/status"] }
+        public var watched: [String] { [claude, codex] + [own, cockpit].flatMap { [Notes(folder: $0).events, Notes(folder: $0).limits] } }
+        /// AI Cockpit's helper is at work here, so Pip hears questions without its own.
+        public var hasCockpit: Bool { FileManager.default.fileExists(atPath: Notes(folder: cockpit).events) }
     }
 
-    private let claude: ClaudeLogs, codex: CodexLogs, tracker = Tracker(), events = Tail(), places: Places
+    private let claude: ClaudeLogs, codex: CodexLogs, tracker = Tracker(), events = Tail(), places: Places, eventFolder: String
 
     public init(_ places: Places = Places()) {
         self.places = places
+        // Never both: the same question noted twice would count as two.
+        eventFolder = Notes(folder: Helper(places).isOn ? places.own : places.cockpit).events
         claude = ClaudeLogs(folder: places.claude)
         codex = CodexLogs(folder: places.codex)
     }
@@ -27,7 +35,7 @@ public final class Engine {
         let since = Date(timeIntervalSince1970: (now - 22 * day) / 1000)
         claude.scan(since: since)
         codex.scan(since: since)
-        for f in logFiles(in: places.helper + "/events") { events.read(f.path, size: f.size) { if let e = parse($0) { tracker.apply(e) } } }
+        for f in logFiles(in: eventFolder) { events.read(f.path, size: f.size) { if let e = parse($0) { tracker.apply(e) } } }
         for (id, s) in claude.logs where s.stopped { tracker.interrupted(id, at: s.last) }
 
         let known = tracker.known
@@ -49,7 +57,7 @@ public final class Engine {
         codex.uses.forEach(add)
 
         let spend = claude.uses.values.map { Spend(t: $0.t, cost: $0.cost) }
-        let read = readings(in: places.helper + "/status")
+        let read = [places.own, places.cockpit].flatMap { readings(in: Notes(folder: $0).limits) }
         let merged = mergeLimits(read) { t in spend.contains { $0.t > t } }
         return Snapshot(
             at: now, sessions: sessions, limits: estimate(merged, read, spend, now: now) + codex.currentLimits(), week: week,

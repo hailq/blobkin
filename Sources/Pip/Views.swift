@@ -134,12 +134,25 @@ struct Home: View {
     @ObservedObject var store: Store
     @AppStorage(Key.notify) private var notify = false
     @AppStorage("askedNotify") private var asked = false
+    @AppStorage("askedHelper") private var askedHelper = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
                 if let s = store.snapshot {
-                    if !asked && !notify {
+                    if store.offerHelper && !askedHelper {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("May I listen for Claude’s questions?").font(.pip(13, .semibold))
+                            Text("I’d add a small helper to Claude Code’s settings. It notes project names, what Claude is doing and your limits, never what you or Claude write. In the terminal it also adds a status line. You can take it out in Settings.")
+                                .font(.pip(12)).fixedSize(horizontal: false, vertical: true)
+                            HStack {
+                                Pill("Yes, please", hot: true) { store.setHelper(true); askedHelper = store.helperOn == true }
+                                Pill("No, thanks") { askedHelper = true }
+                            }
+                            if let p = store.helperProblem { Text(p + ".").font(.pip(12)).fixedSize(horizontal: false, vertical: true) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
+                    } else if !asked && !notify {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("May I tap you on the shoulder when a session needs you?").font(.pip(13, .semibold)).fixedSize(horizontal: false, vertical: true)
                             HStack {
@@ -327,6 +340,7 @@ struct Settings: View {
     @State private var login = SMAppService.mainApp.status == .enabled
 
     var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Color").font(.pip(13, .semibold))
@@ -342,21 +356,27 @@ struct Settings: View {
             toggle("Refill times", "When each limit fills up again", $exact)
             toggle("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
+            if let on = store.helperOn { toggle("Claude helper", store.helperText, Binding(get: { on }, set: { store.setHelper($0) })) }
             toggle("Quiet mode", "No movement and no sounds", $quiet)
             toggle("Open at login", "Pip is there when your Mac starts", Binding(get: { login }, set: { on in
                 try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
                 login = SMAppService.mainApp.status == .enabled
             }))
-            Text("Pip only reads files on this Mac and never goes online.").font(.pip(12)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true)
-            Pill("Quit Pip") { NSApp.terminate(nil) }
+            HStack {
+                Text("Pip never goes online.").font(.pip(12)).foregroundStyle(Look.soft)
+                Spacer()
+                Pill("Quit Pip") { NSApp.terminate(nil) }
+            }
         }
         .padding(14)
+        } // scrolls only when a message needs more room
+        .scrollBounceBehavior(.basedOnSize)
     }
     private func toggle(_ title: String, _ text: String, _ on: Binding<Bool>) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.pip(13, .semibold))
-                Text(text).font(.pip(12)).foregroundStyle(Look.soft)
+                Text(text).font(.pip(12)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Toggle(title, isOn: on).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(0x2b8f6c))

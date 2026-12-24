@@ -4,11 +4,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release --product Pip
-bin="$(swift build -c release --show-bin-path)/Pip"
+swift build -c release --product pip-helper
+out="$(swift build -c release --show-bin-path)"; bin="$out/Pip"
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 app="$work/Pip.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/pictures" "$work/Pip.iconset"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers" "$work/pictures" "$work/Pip.iconset"
 cp "$bin" "$app/Contents/MacOS/Pip"
+cp "$out/pip-helper" "$app/Contents/Helpers/pip-helper"
 "$bin" --pictures "$work/pictures"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$work/pictures/icon.png" --out "$work/Pip.iconset/icon_${s}x${s}.png" >/dev/null
@@ -30,6 +32,7 @@ cat > "$app/Contents/Info.plist" <<'P'
 <key>LSUIElement</key><true/>
 </dict></plist>
 P
+codesign --force --options runtime --identifier app.pip.helper --sign "${PIP_SIGN:--}" "$app/Contents/Helpers/pip-helper"
 codesign --force --options runtime --sign "${PIP_SIGN:--}" "$app"
 mkdir -p build && rm -rf build/Pip.app && mv "$app" build/Pip.app
 echo "Built build/Pip.app"

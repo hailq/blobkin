@@ -1,4 +1,5 @@
 import Foundation
+import PipNotes
 
 final class CodexLogs {
     struct File {

@@ -86,17 +86,6 @@ func millis(_ stamp: Any?) -> Millis? {
     return Double(timegm(&t)) * 1000 + Double(fraction)
 }
 
-/// A folder's display name, without worktrees or the Claude app's own scratch folders.
-public func projectName(_ cwd: String?) -> String {
-    guard let cwd, !cwd.isEmpty else { return "Unknown" }
-    var root = cwd.components(separatedBy: "/.claude/worktrees/")[0]
-    if let r = cwd.range(of: #"^.*/scratch-[^/]+(?=/|$)"#, options: .regularExpression) { root = String(cwd[r]) }
-    if cwd.contains("/scratch-workspaces/") { return "No folder (\(root.suffix(4)))" }
-    if root == NSHomeDirectory() { return "Home" }
-    let name = (root as NSString).lastPathComponent
-    return name.isEmpty || name == "/" ? "Unknown" : name
-}
-
 /// Midnight at the start of a day, `back` days before the day of `now`.
 public func startOfDay(_ now: Millis, back: Int = 0) -> Millis {
     let c = Calendar.current, today = c.startOfDay(for: Date(timeIntervalSince1970: now / 1000))

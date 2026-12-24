@@ -1,5 +1,6 @@
 import XCTest
 @testable import PipCore
+import PipNotes
 
 final class PipCoreTests: XCTestCase {
     var home: URL!
@@ -14,7 +15,7 @@ final class PipCoreTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: home) }
 
     func engine() -> Engine {
-        Engine(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "COCKPIT_HOME": home.path + "/helper"]))
+        Engine(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "COCKPIT_HOME": home.path + "/helper", "PIP_HOME": home.path + "/own"]))
     }
     func stamp(_ t: Millis) -> String {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -93,6 +94,140 @@ final class PipCoreTests: XCTestCase {
         XCTAssertTrue(e.collect(now: t0 + 70).sessions[0].limitReached)
         try append(f, [event(t0 + 80, "SessionEnd")])
         XCTAssertTrue(e.collect(now: t0 + 90).sessions.isEmpty)
+    }
+
+    // MARK: The helper
+
+    var settings: URL { home.appendingPathComponent("claude/settings.json") }
+    var helper: Helper { Helper(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "PIP_HOME": home.path + "/it's own", "COCKPIT_HOME": home.path + "/helper"])) }
+    /// The real program, built next to the tests.
+    var program: String { Bundle(for: Self.self).bundleURL.deletingLastPathComponent().path + "/pip-helper" }
+    func text() throws -> String { try String(contentsOf: settings, encoding: .utf8) }
+    func commands(_ event: String) throws -> [String] {
+        let s = try JSONSerialization.jsonObject(with: Data(contentsOf: settings)) as! JSON
+        if event == "statusLine" { return [s.object("statusLine")?.text("command")].compactMap { $0 } }
+        return (s.object("hooks")?[event] as? [JSON] ?? []).flatMap { ($0["hooks"] as! [JSON]).compactMap { $0.text("command") } }
+    }
+    func run(_ command: String, _ input: String) throws -> (Int32, String) {
+        let p = Process(), i = Pipe(), o = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", command]; p.standardInput = i; p.standardOutput = o; p.standardError = o
+        try p.run(); i.fileHandleForWriting.write(Data(input.utf8)); try i.fileHandleForWriting.close()
+        let out = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        return (p.terminationStatus, String(data: out, encoding: .utf8)!)
+    }
+
+    func testHelperLeavesNoTrace() throws {
+        let mine = """
+        {
+          "zebra": 1,
+          "hooks": {
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "type": "command",
+                    "command": "say 'done' && echo ü"
+                  }
+                ]
+              }
+            ],
+            "PreCompact": []
+          },
+          "statusLine": {
+            "type": "command",
+            "command": "cat | wc -c; echo hi # note",
+            "padding": 2
+          },
+          "apple": 1.5
+        }
+
+        """
+        for start in [mine, mine.replacingOccurrences(of: "  ", with: "\t"), "{}", "{\n  \"model\": \"opus\"\n}"] {
+            try start.write(to: settings, atomically: true, encoding: .utf8)
+            XCTAssertEqual(chmod(settings.path, 0o640), 0)
+            XCTAssertFalse(helper.isOn)
+            try helper.add(from: program)
+            XCTAssertTrue(helper.isOn); XCTAssertFalse(helper.heard)
+            let once = try text()
+            try helper.add(from: program)
+            XCTAssertEqual(try text(), once, "adding twice changes nothing")
+            try helper.remove()
+            XCTAssertEqual(try text(), start)
+            XCTAssertFalse(helper.isOn)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: home.path + "/it's own"))
+            XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: settings.path)[.posixPermissions] as? Int, 0o640)
+        }
+    }
+
+    func testHelperRefusesWhatItDoesNotUnderstand() throws {
+        for odd in ["{ // a comment\n}", "[]", #"{"hooks": []}"#, #"{"hooks": {"Stop": "x"}}"#] {
+            try odd.write(to: settings, atomically: true, encoding: .utf8)
+            XCTAssertThrowsError(try helper.add(from: program))
+            XCTAssertEqual(try text(), odd)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: home.path + "/it's own"))
+        }
+        try "{}".write(to: settings, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try helper.add(from: "/nowhere"))
+        XCTAssertEqual(try text(), "{}")
+    }
+
+    func testHelperFollowsLinksAndNewFiles() throws {
+        try helper.add(from: program) // no settings file yet
+        XCTAssertTrue(helper.isOn)
+        let real = home.appendingPathComponent("dotfiles.json")
+        try FileManager.default.moveItem(at: settings, to: real)
+        try FileManager.default.createSymbolicLink(at: settings, withDestinationURL: real)
+        try helper.remove()
+        XCTAssertEqual(try String(contentsOf: real, encoding: .utf8), "{}\n")
+        XCTAssertNoThrow(try FileManager.default.destinationOfSymbolicLink(atPath: settings.path))
+    }
+
+    func testHelperWritesOnlyNamesAndStates() throws {
+        try #"{"statusLine": {"type": "command", "command": "cat | wc -c | tr -d ' '; echo mine # note"}}"#.write(to: settings, atomically: true, encoding: .utf8)
+        try helper.add(from: program)
+        let input = #"{"hook_event_name":"PermissionRequest","session_id":"s9","cwd":"/secret/place/shop","tool_name":"Bash","tool_input":{"command":"private words"},"prompt":"private words"}"#
+        let hook = try commands("PermissionRequest")[0]
+        var r = try run(hook, input)
+        XCTAssertEqual(r.0, 0); XCTAssertEqual(r.1, "")
+        let folder = Notes(folder: home.path + "/it's own"), files = try FileManager.default.contentsOfDirectory(atPath: folder.events)
+        let note = try String(contentsOfFile: folder.events + "/" + files[0], encoding: .utf8)
+        XCTAssertFalse(note.contains("private")); XCTAssertFalse(note.contains("secret")); XCTAssertTrue(helper.heard)
+        let places = Engine.Places(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "PIP_HOME": home.path + "/it's own", "COCKPIT_HOME": home.path + "/helper"])
+        let e = Engine(places)
+        XCTAssertEqual(e.collect().sessions.map(\.detail), ["Wants to run a command"]); XCTAssertEqual(e.collect().sessions[0].project, "shop")
+
+        let line = #"{"session_id":"s9","model":{"display_name":"Opus"},"cost":{"total_api_duration_ms":5},"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":4000000000}}}"#
+        r = try run(commands("statusLine")[0], line)
+        XCTAssertEqual(r.1, "\(line.utf8.count)\nmine\n", "their own line gets the same input and shows the same text")
+        XCTAssertEqual(e.collect().limits.first?.used, 42)
+
+        // Rubbish in, or the helper gone: still quiet, and their line still works.
+        r = try run(hook, "not json"); XCTAssertEqual(r.0, 0); XCTAssertEqual(r.1, "")
+        try FileManager.default.removeItem(atPath: folder.folder)
+        r = try run(hook, input); XCTAssertEqual(r.0, 0); XCTAssertEqual(r.1, "")
+        XCTAssertEqual(try run(commands("statusLine")[0], line).1, "\(line.utf8.count)\nmine\n")
+    }
+
+    func testHelperLeavesAICockpitAlone() throws {
+        let c = #""/opt/node" "/Users/me/.ai-cockpit/bin/statusline.mjs""#
+        try JSONSerialization.data(withJSONObject: ["statusLine": ["type": "command", "command": c]]).write(to: settings)
+        try helper.add(from: program)
+        XCTAssertEqual(try commands("statusLine"), [c])
+    }
+
+    func testStatusLineAndOldNotes() throws {
+        let n = Notes(folder: home.path + "/own"), now = Date(timeIntervalSince1970: t0 / 1000)
+        func line(_ api: Int) -> Data { Data(#"{"session_id":"a/../s1","model":{"display_name":"Opus"},"context_window":{"used_percentage":12.4},"cost":{"total_api_duration_ms":\#(api)},"rate_limits":{"five_hour":{"used_percentage":6}}}"#.utf8) }
+        XCTAssertEqual(n.status(line(1), now: now), "Opus · context 12% · 5h 6%")
+        n.status(line(1), now: now + 60)
+        XCTAssertEqual(readings(in: n.limits).map(\.t), [t0], "a redraw is not a new reading")
+        n.status(line(2), now: now + 60)
+        XCTAssertEqual(readings(in: n.limits).map(\.t), [t0 + 60_000])
+        let e = Data(#"{"hook_event_name":"Stop","session_id":"s1"}"#.utf8)
+        n.event(e, projectFolder: nil, now: now)
+        try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: n.events + "/" + FileManager.default.contentsOfDirectory(atPath: n.events)[0])
+        n.event(e, projectFolder: nil, now: now + 5 * 86_400)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: n.events).count, 1)
     }
 
     func testCodexCountsDifferencesAndLimits() throws {

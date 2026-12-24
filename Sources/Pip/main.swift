@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if panel != nil { close(); return }
         // The click that closed the window can also reach the menu bar button.
         guard Date().timeIntervalSince(closedAt) > 0.25, let bar = item.button?.window else { return }
+        store.checkHelper()
         store.refresh()
         let p = Panel(PipWindow(store: store)), size = PipWindow.size
         p.onCancel = { [weak self] in self?.close() }

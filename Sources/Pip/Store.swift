@@ -17,6 +17,10 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     private let demo: Snapshot?
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
+    private let places = Engine.Places()
+    /// Whether Pip's helper is part of Claude Code's settings. Nil without Claude Code, and in the demo.
+    @Published private(set) var helperOn: Bool?
+    @Published private(set) var helperProblem: String?
     private var stream: FSEventStreamRef?, timer: Timer?
     private var scanning = false, again = false
     private var announced = Set<String>(), started = Date().timeIntervalSince1970 * 1000
@@ -32,7 +36,8 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         // Notifications need a real app bundle. The bare program (used for tests) goes without.
         if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
         guard demo == nil else { return }
-        let places = Engine.Places()
+        if let program = Self.helperProgram { Helper(places).update(from: program) }
+        checkHelper()
         engine = Engine(places)
         watch(places.watched)
         // A slow tick for everything that changes with time alone: minutes, refills, midnight.
@@ -69,6 +74,40 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         }
         stream = FSEventStreamCreate(nil, callback, &context, folders as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 1, FSEventStreamCreateFlags(kFSEventStreamCreateFlagNone))
         if let stream { FSEventStreamSetDispatchQueue(stream, .main); FSEventStreamStart(stream) }
+    }
+
+    // MARK: Pip's helper in Claude Code
+
+    /// The copy that ships inside the app, or next to the bare program when testing.
+    private static var helperProgram: String? {
+        [Bundle.main.bundlePath + "/Contents/Helpers/pip-helper", (Bundle.main.executablePath! as NSString).deletingLastPathComponent + "/pip-helper"]
+            .first(where: FileManager.default.isExecutableFile)
+    }
+    /// Without any notes Pip cannot hear questions, so it offers its helper.
+    var offerHelper: Bool { helperOn == false && !places.hasCockpit }
+    var helperText: String {
+        if let helperProblem { return helperProblem }
+        if helperOn == true { return Helper(places).heard ? "Hears questions and sees Claude’s limits" : "Ready. Claude’s next message wakes it up" }
+        return places.hasCockpit ? "Not needed while AI Cockpit’s helper is here" : "Lets me hear questions and see Claude’s limits"
+    }
+
+    /// The settings can also change outside Pip.
+    func checkHelper() {
+        guard demo == nil else { return }
+        let h = Helper(places), on = h.possible ? h.isOn : nil
+        guard on != helperOn else { return }
+        helperOn = on
+        if engine != nil { engine = Engine(places); refresh() } // the notes now come from another folder
+    }
+
+    func setHelper(_ on: Bool) {
+        helperProblem = nil
+        do {
+            if on { try Helper(places).add(from: Self.helperProgram ?? "") } else { try Helper(places).remove() }
+        } catch Helper.Problem.missing { helperProblem = "Part of Pip is missing. Please install it again"
+        } catch Helper.Problem.changed { helperProblem = "Claude’s settings just changed. Please try again"
+        } catch { helperProblem = "I can’t read or save Claude’s settings, so I left them alone" }
+        checkHelper()
     }
 
     // MARK: What the window shows

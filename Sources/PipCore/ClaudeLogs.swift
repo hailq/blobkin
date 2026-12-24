@@ -1,4 +1,5 @@
 import Foundation
+import PipNotes
 
 /// Reads Claude Code's own logs. Only names, times and token counts are kept.
 final class ClaudeLogs {
