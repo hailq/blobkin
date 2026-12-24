@@ -1,6 +1,6 @@
 import Foundation
 
-/// The small files Pip's helper writes. Names and states only: prompts, commands, output and paths are dropped here.
+/// The small files Blobkin's helper writes. Names and states only: prompts, commands, output and paths are dropped here.
 public struct Notes {
     public let folder: String
     public init(folder: String) { self.folder = folder }
@@ -13,7 +13,7 @@ public struct Notes {
         try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     }
 
-    /// Deletes notes nobody needs any more, also when Pip itself is long gone.
+    /// Deletes notes nobody needs any more, also when Blobkin itself is long gone.
     private func tidy(_ path: String, olderThan days: Double, now: Date) {
         for name in (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? [] {
             let file = path + "/" + name

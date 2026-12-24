@@ -1,4 +1,4 @@
-import PipCore
+import BlobkinCore
 import SwiftUI
 
 extension Path {

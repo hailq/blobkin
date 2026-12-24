@@ -1,5 +1,5 @@
 import AppKit
-import PipCore
+import BlobkinCore
 import SwiftUI
 
 /// The window under the menu bar. It takes clicks and keys without pulling focus from the app in front.
@@ -9,7 +9,7 @@ final class Panel: NSPanel {
     override func cancelOperation(_ sender: Any?) { onCancel() }
 
     init(_ view: some View) {
-        super.init(contentRect: CGRect(origin: .zero, size: PipWindow.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init(contentRect: CGRect(origin: .zero, size: BlobkinWindow.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         contentView = NSHostingView(rootView: view.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)))
         isOpaque = false; backgroundColor = .clear; hasShadow = true
         level = .popUpMenu; isReleasedWhenClosed = false; hidesOnDeactivate = false
@@ -110,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shown = look
         button.image = Blob(mood: mood, coat: coat, tiny: true).image(CGSize(width: 24, height: 19))
         button.title = waiting > 0 ? " \(waiting)" : ""
-        button.setAccessibilityLabel(waiting > 0 ? "Pip, \(waiting) waiting" : "Pip, \(mood.rawValue)")
+        button.setAccessibilityLabel(waiting > 0 ? "Blobkin, \(waiting) waiting" : "Blobkin, \(mood.rawValue)")
     }
 
     @objc private func toggle() {
@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard Date().timeIntervalSince(closedAt) > 0.25, let bar = item.button?.window else { return }
         store.checkHelper()
         store.refresh()
-        let p = Panel(PipWindow(store: store)), size = PipWindow.size
+        let p = Panel(BlobkinWindow(store: store)), size = BlobkinWindow.size
         p.onCancel = { [weak self] in self?.close() }
         let screen = (bar.screen ?? NSScreen.main)?.frame ?? .zero
         let x = min(max(bar.frame.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
@@ -148,7 +148,7 @@ let args = CommandLine.arguments
 func option(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
 
 if args.contains("--dump") {
-    // Prints what Pip sees, for checking it against other tools.
+    // Prints what Blobkin sees, for checking it against other tools.
     let now = option("--dump").flatMap(Double.init) ?? Date().timeIntervalSince1970 * 1000
     print(String(data: try JSONEncoder().encode(Engine().collect(now: now)), encoding: .utf8)!)
 } else {

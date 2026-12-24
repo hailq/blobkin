@@ -1,4 +1,4 @@
-import PipCore
+import BlobkinCore
 import ServiceManagement
 import SwiftUI
 
@@ -27,7 +27,7 @@ func compact(_ n: Double) -> String { n < 1000 ? "\(Int(n))" : n < 999_500 ? "\(
 
 enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", outfits = "Outfits", settings = "Settings" }
 
-struct PipWindow: View {
+struct BlobkinWindow: View {
     @ObservedObject var store: Store
     @State var page = Page.home
     var still = false // for pictures
@@ -362,11 +362,11 @@ struct Settings: View {
             Switch("Desktop pet", "Drag me around, or click for a boop", $pet)
             CityPicker(sky: sky)
             Switch("Quiet mode", "No movement and no sounds", $quiet)
-            Switch("Open at login", "Pip is there when your Mac starts", loginSwitch($login))
+            Switch("Open at login", "Blobkin is there when your Mac starts", loginSwitch($login))
             HStack {
-                Text(sky.city == nil ? "Pip never goes online." : "Only the weather is online, by [Open-Meteo](https://open-meteo.com).").tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
+                Text(sky.city == nil ? "Blobkin never goes online." : "Only the weather is online, by [Open-Meteo](https://open-meteo.com).").tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
                 Spacer()
-                Pill("Quit Pip") { NSApp.terminate(nil) }
+                Pill("Quit Blobkin") { NSApp.terminate(nil) }
             }
         }
         .padding(14)

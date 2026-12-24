@@ -18,7 +18,7 @@ public struct Weather: Equatable, Sendable {
     }
 }
 
-/// The only part of Pip that goes online, and only after someone picks a city.
+/// The only part of Blobkin that goes online, and only after someone picks a city.
 /// open-meteo.com needs no account. It gets the typed name once, then the city's position rounded to about 1 km.
 public enum OpenMeteo {
     public static func searchURL(_ name: String) -> URL {

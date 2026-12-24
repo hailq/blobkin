@@ -2,7 +2,7 @@ import Foundation
 
 public typealias JSON = [String: Any]
 
-/// Milliseconds since 1970, the unit used by every log Pip reads.
+/// Milliseconds since 1970, the unit used by every log Blobkin reads.
 public typealias Millis = Double
 public let minute: Millis = 60_000, hour: Millis = 3_600_000, day: Millis = 86_400_000
 

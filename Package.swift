@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "Pip",
+    name: "Blobkin",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "PipNotes"),
-        .executableTarget(name: "pip-helper", dependencies: ["PipNotes"]),
-        .target(name: "PipCore", dependencies: ["PipNotes"]),
-        .executableTarget(name: "Pip", dependencies: ["PipCore"]),
-        .testTarget(name: "PipCoreTests", dependencies: ["PipCore", "PipNotes", "pip-helper"]),
+        .target(name: "BlobkinNotes"),
+        .executableTarget(name: "blobkin-helper", dependencies: ["BlobkinNotes"]),
+        .target(name: "BlobkinCore", dependencies: ["BlobkinNotes"]),
+        .executableTarget(name: "Blobkin", dependencies: ["BlobkinCore"]),
+        .testTarget(name: "BlobkinCoreTests", dependencies: ["BlobkinCore", "BlobkinNotes", "blobkin-helper"]),
     ]
 )

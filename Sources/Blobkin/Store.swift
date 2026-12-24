@@ -1,6 +1,6 @@
 import AppKit
 import CoreServices
-import PipCore
+import BlobkinCore
 import SwiftUI
 import UserNotifications
 
@@ -25,7 +25,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
     private let places = Engine.Places()
-    /// Whether Pip's helper is part of Claude Code's settings. Nil without Claude Code, and in the demo.
+    /// Whether Blobkin's helper is part of Claude Code's settings. Nil without Claude Code, and in the demo.
     @Published private(set) var helperOn: Bool?
     @Published private(set) var helperProblem: String?
     private var stream: FSEventStreamRef?, timer: Timer?
@@ -87,11 +87,11 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         if let stream { FSEventStreamSetDispatchQueue(stream, .main); FSEventStreamStart(stream) }
     }
 
-    // MARK: Pip's helper in Claude Code
+    // MARK: Blobkin's helper in Claude Code
 
     /// The copy that ships inside the app, or next to the bare program when testing.
     private static var helperProgram: String? {
-        [Bundle.main.bundlePath + "/Contents/Helpers/pip-helper", (Bundle.main.executablePath! as NSString).deletingLastPathComponent + "/pip-helper"]
+        [Bundle.main.bundlePath + "/Contents/Helpers/blobkin-helper", (Bundle.main.executablePath! as NSString).deletingLastPathComponent + "/blobkin-helper"]
             .first(where: FileManager.default.isExecutableFile)
     }
     var isDemo: Bool { demo != nil }
@@ -104,7 +104,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         return places.hasCockpit ? "Not needed while AI Cockpit’s helper is here" : "Lets me hear questions and see Claude’s limits"
     }
 
-    /// The settings can also change outside Pip.
+    /// The settings can also change outside Blobkin.
     func checkHelper() {
         guard demo == nil else { return }
         let h = Helper(places), on = h.possible ? h.isOn : nil
@@ -117,7 +117,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         helperProblem = nil
         do {
             if on { try Helper(places).add(from: Self.helperProgram ?? "") } else { try Helper(places).remove() }
-        } catch Helper.Problem.missing { helperProblem = "Part of Pip is missing. Please install it again"
+        } catch Helper.Problem.missing { helperProblem = "Part of Blobkin is missing. Please install it again"
         } catch Helper.Problem.changed { helperProblem = "Claude’s settings just changed. Please try again"
         } catch { helperProblem = "I can’t read or save Claude’s settings, so I left them alone" }
         checkHelper()

@@ -1,5 +1,5 @@
 import Foundation
-import PipNotes
+import BlobkinNotes
 
 final class CodexLogs {
     struct File {

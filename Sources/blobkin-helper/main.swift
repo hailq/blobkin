@@ -1,12 +1,12 @@
 import Foundation
-import PipNotes
+import BlobkinNotes
 
 // Started by Claude Code. Whatever happens it exits with 0, so it can never get in Claude's way.
-//   pip-helper hook     notes what state a session is in, prints nothing
-//   pip-helper status   notes the plan limits, prints a short status line
-//   pip-helper pass     notes the plan limits, hands its input on to the person's own status line
+//   blobkin-helper hook     notes what state a session is in, prints nothing
+//   blobkin-helper status   notes the plan limits, prints a short status line
+//   blobkin-helper pass     notes the plan limits, hands its input on to the person's own status line
 let input = FileHandle.standardInput.readDataToEndOfFile()
-// It lives in <Pip's folder>/bin and writes next to that.
+// It lives in <Blobkin's folder>/bin and writes next to that.
 let folder = ((Bundle.main.executablePath! as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
 let notes = Notes(folder: folder)
 

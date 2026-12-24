@@ -1,4 +1,4 @@
-import PipCore
+import BlobkinCore
 import SwiftUI
 
 /// Keeps the weather of the chosen city. Without a city it does nothing at all.

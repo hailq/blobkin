@@ -1,8 +1,8 @@
 import AppKit
-import PipCore
+import BlobkinCore
 import SwiftUI
 
-/// Made-up data for pictures and for trying each mood: Pip --demo wave
+/// Made-up data for pictures and for trying each mood: Blobkin --demo wave
 enum Demo {
     static func snapshot(_ m: Mood, now: Millis = Date().timeIntervalSince1970 * 1000) -> Snapshot {
         func s(_ name: String, _ state: Session.State, _ detail: String, _ min: Double, _ p: Provider = .claude) -> Session {
@@ -32,8 +32,8 @@ enum Demo {
         let icon = ImageRenderer(content: AppIcon()); save(rep(icon.nsImage!), "icon")
         for m in Mood.allCases { save(rep(Blob(mood: m, coat: .mint, tiny: true).image(CGSize(width: 24, height: 19), scale: 2)), "bar-\(m)") }
         for (m, page, dark) in Mood.allCases.map({ ($0, Page.home, false) }) + [(.focus, .tokens, false), (.focus, .settings, false), (.happy, .outfits, false), (.wave, .home, true), (.focus, .tokens, true)] {
-            let host = NSHostingView(rootView: PipWindow(store: Store(demo: snapshot(m)), page: page, still: true))
-            let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: PipWindow.size), styleMask: .borderless, backing: .buffered, defer: false)
+            let host = NSHostingView(rootView: BlobkinWindow(store: Store(demo: snapshot(m)), page: page, still: true))
+            let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: BlobkinWindow.size), styleMask: .borderless, backing: .buffered, defer: false)
             w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             w.contentView = host
             w.orderBack(nil)

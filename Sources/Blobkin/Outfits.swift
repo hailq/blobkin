@@ -1,4 +1,4 @@
-import PipCore
+import BlobkinCore
 import SwiftUI
 
 enum Hat: String, CaseIterable, Identifiable {

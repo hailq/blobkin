@@ -1,15 +1,15 @@
 import Foundation
 import JavaScriptCore
-import PipNotes
+import BlobkinNotes
 
-/// Adds Pip's helper to Claude Code's settings and takes it out again. Only ever called from a button or switch in the window.
+/// Adds Blobkin's helper to Claude Code's settings and takes it out again. Only ever called from a button or switch in the window.
 public struct Helper {
     public enum Problem: Error { case settings, changed, missing }
 
     private let folder: String, settings: String
     public init(_ places: Engine.Places) { folder = places.own; settings = places.settings }
 
-    var program: String { folder + "/bin/pip-helper" }
+    var program: String { folder + "/bin/blobkin-helper" }
 
     /// Claude Code has been used on this Mac.
     public var possible: Bool { FileManager.default.fileExists(atPath: (settings as NSString).deletingLastPathComponent) }
@@ -33,12 +33,12 @@ public struct Helper {
         clear()
     }
 
-    /// After an update of Pip: the same helper in its new version. Leaves the settings alone.
+    /// After an update of Blobkin: the same helper in its new version. Leaves the settings alone.
     public func update(from source: String) {
         if isOn, FileManager.default.contents(atPath: source) != FileManager.default.contents(atPath: program) { try? copy(from: source) }
     }
 
-    /// A copy outside the app, so moving or deleting Pip never leaves Claude Code calling a program that is gone.
+    /// A copy outside the app, so moving or deleting Blobkin never leaves Claude Code calling a program that is gone.
     private func copy(from source: String) throws {
         guard let data = FileManager.default.contents(atPath: source) else { throw Problem.missing }
         for d in ["/bin", "/events", "/status"] {
@@ -70,7 +70,7 @@ public struct Helper {
 
     /// Swaps the whole file in one step, so nobody ever reads half of it.
     private static func replace(_ file: String, with data: Data, mode: Int) throws {
-        let new = file + ".pip-\(getpid())"
+        let new = file + ".blobkin-\(getpid())"
         guard FileManager.default.createFile(atPath: new, contents: data, attributes: [.posixPermissions: mode]), rename(new, file) == 0 else {
             unlink(new)
             throw Problem.settings
@@ -86,7 +86,7 @@ public struct Helper {
       const plain = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
       if (!plain(s) || (s.hooks !== undefined && !plain(s.hooks))) throw 'unexpected';
 
-      // Take out whatever Pip added before.
+      // Take out whatever Blobkin added before.
       for (const [event, groups] of Object.entries(s.hooks ?? {})) {
         if (!Array.isArray(groups)) throw 'unexpected';
         const mine = (h) => typeof h?.command === 'string' && h.command.includes(program);
@@ -112,7 +112,7 @@ public struct Helper {
         for (const e of ['PostToolUse', 'PostToolUseFailure']) add(e, later);
         const now = s.statusLine?.command;
         if (s.statusLine === undefined) s.statusLine = { type: 'command', command: own };
-        // AI Cockpit's line already saves the limits, and Pip reads those too.
+        // AI Cockpit's line already saves the limits, and Blobkin reads those too.
         else if (typeof now === 'string' && !now.includes('/.ai-cockpit/')) s.statusLine.command = before + now + after;
       }
       const indent = /\n([ \t]+)"/.exec(text)?.[1] ?? '  ';

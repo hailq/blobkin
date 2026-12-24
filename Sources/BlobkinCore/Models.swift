@@ -9,7 +9,7 @@ public struct Session: Codable, Identifiable, Equatable, Sendable {
     /// The name the app gives the session, if it has one.
     public var title: String?
     public var name: String { title ?? project }
-    /// Where the session runs, so Pip can bring that app forward.
+    /// Where the session runs, so Blobkin can bring that app forward.
     public enum Place: String, Codable, Sendable { case claudeApp, codexApp, terminal }
     public var id: String, provider: Provider, project: String, state: State, detail: String
     public var since: Millis, last: Millis
@@ -78,7 +78,7 @@ public struct Snapshot: Codable, Equatable, Sendable {
 public enum Mood: String, CaseIterable, Sendable {
     case happy, focus, wave, cheer, hungry, nap
 
-    /// How long Pip celebrates a finished session.
+    /// How long Blobkin celebrates a finished session.
     public static let celebration: Millis = 10 * minute
 
     public init(_ s: Snapshot, now: Millis) {

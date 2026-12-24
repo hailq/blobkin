@@ -1,22 +1,22 @@
 import Foundation
-import PipNotes
+import BlobkinNotes
 
 /// Turns the files on this Mac into one snapshot. Reads only, never writes, never uses the network.
 /// Not thread-safe: call it from one queue.
 public final class Engine {
     public struct Places {
         public var claude: String, codex: String
-        /// Pip's own folder, AI Cockpit's folder, and Claude Code's settings.
+        /// Blobkin's own folder, AI Cockpit's folder, and Claude Code's settings.
         public var own: String, cockpit: String, settings: String
         public init(env: [String: String] = ProcessInfo.processInfo.environment, home: String = NSHomeDirectory()) {
             claude = (env["CLAUDE_CONFIG_DIR"] ?? home + "/.claude") + "/projects"
             codex = (env["CODEX_HOME"] ?? home + "/.codex") + "/sessions"
-            own = env["PIP_HOME"] ?? home + "/Library/Application Support/Pip"
+            own = env["BLOBKIN_HOME"] ?? home + "/Library/Application Support/Blobkin"
             cockpit = env["COCKPIT_HOME"] ?? home + "/.ai-cockpit"
             settings = (env["CLAUDE_CONFIG_DIR"] ?? home + "/.claude") + "/settings.json"
         }
         public var watched: [String] { [claude, codex] + [own, cockpit].flatMap { [Notes(folder: $0).events, Notes(folder: $0).limits] } }
-        /// AI Cockpit's helper is at work here, so Pip hears questions without its own.
+        /// AI Cockpit's helper is at work here, so Blobkin hears questions without its own.
         public var hasCockpit: Bool { FileManager.default.fileExists(atPath: Notes(folder: cockpit).events) }
     }
 

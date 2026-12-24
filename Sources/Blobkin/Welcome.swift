@@ -1,4 +1,4 @@
-import PipCore
+import BlobkinCore
 import ServiceManagement
 import SwiftUI
 

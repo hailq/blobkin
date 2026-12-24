@@ -1,8 +1,8 @@
 import XCTest
-@testable import PipCore
-import PipNotes
+@testable import BlobkinCore
+import BlobkinNotes
 
-final class PipCoreTests: XCTestCase {
+final class BlobkinCoreTests: XCTestCase {
     var home: URL!
     let t0 = 1_798_000_000_000.0 // a fixed moment, so nothing depends on the clock
 
@@ -15,7 +15,7 @@ final class PipCoreTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: home) }
 
     func engine() -> Engine {
-        Engine(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "COCKPIT_HOME": home.path + "/helper", "PIP_HOME": home.path + "/own"]))
+        Engine(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "COCKPIT_HOME": home.path + "/helper", "BLOBKIN_HOME": home.path + "/own"]))
     }
     func stamp(_ t: Millis) -> String {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -99,9 +99,9 @@ final class PipCoreTests: XCTestCase {
     // MARK: The helper
 
     var settings: URL { home.appendingPathComponent("claude/settings.json") }
-    var helper: Helper { Helper(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "PIP_HOME": home.path + "/it's own", "COCKPIT_HOME": home.path + "/helper"])) }
+    var helper: Helper { Helper(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "BLOBKIN_HOME": home.path + "/it's own", "COCKPIT_HOME": home.path + "/helper"])) }
     /// The real program, built next to the tests.
-    var program: String { Bundle(for: Self.self).bundleURL.deletingLastPathComponent().path + "/pip-helper" }
+    var program: String { Bundle(for: Self.self).bundleURL.deletingLastPathComponent().path + "/blobkin-helper" }
     func text() throws -> String { try String(contentsOf: settings, encoding: .utf8) }
     func commands(_ event: String) throws -> [String] {
         let s = try JSONSerialization.jsonObject(with: Data(contentsOf: settings)) as! JSON
@@ -192,7 +192,7 @@ final class PipCoreTests: XCTestCase {
         let folder = Notes(folder: home.path + "/it's own"), files = try FileManager.default.contentsOfDirectory(atPath: folder.events)
         let note = try String(contentsOfFile: folder.events + "/" + files[0], encoding: .utf8)
         XCTAssertFalse(note.contains("private")); XCTAssertFalse(note.contains("secret")); XCTAssertTrue(helper.heard)
-        let places = Engine.Places(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "PIP_HOME": home.path + "/it's own", "COCKPIT_HOME": home.path + "/helper"])
+        let places = Engine.Places(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "BLOBKIN_HOME": home.path + "/it's own", "COCKPIT_HOME": home.path + "/helper"])
         let e = Engine(places)
         XCTAssertEqual(e.collect().sessions.map(\.detail), ["Wants to run a command"]); XCTAssertEqual(e.collect().sessions[0].project, "shop")
 

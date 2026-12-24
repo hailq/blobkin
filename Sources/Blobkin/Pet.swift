@@ -1,6 +1,6 @@
 import AppKit
 import Combine
-import PipCore
+import BlobkinCore
 import SwiftUI
 
 /// Pip as it is right now: mood, color, hat and weather, moving unless told to be quiet.
@@ -176,7 +176,7 @@ final class Pet: NSObject {
     }
     var menu: NSMenu {
         let m = NSMenu()
-        for (t, a) in [("Open Pip’s Window", #selector(openWindow)), ("Hide from the Desktop", #selector(hide))] { m.addItem(withTitle: t, action: a, keyEquivalent: "").target = self }
+        for (t, a) in [("Open Blobkin", #selector(openWindow)), ("Hide from the Desktop", #selector(hide))] { m.addItem(withTitle: t, action: a, keyEquivalent: "").target = self }
         return m
     }
     @objc private func openWindow() { open() }
