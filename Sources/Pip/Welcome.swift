@@ -1,0 +1,185 @@
+import PipCore
+import ServiceManagement
+import SwiftUI
+
+/// The first run: meet Pip, look for Claude Code and Codex, choose how Pip may call you.
+/// Nothing is switched on here without a click, and closing the window half way keeps the place.
+struct Welcome: View {
+    static let steps = 3
+
+    @ObservedObject var store: Store
+    @Binding var step: Int
+    @AppStorage(Key.coat) private var coat = Coat.mint
+    @AppStorage(Key.quiet) private var quiet = false
+    @AppStorage(Key.notify) private var notify = false
+    @AppStorage(Key.askedNotify) private var askedNotify = false
+    @AppStorage(Key.askedHelper) private var askedHelper = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var login = SMAppService.mainApp.status == .enabled
+
+    private var words: (Mood, String, String) {
+        switch step {
+        case 1: return (.wave, "Hi! I’m new here.", "I’ll watch your AI sessions, so you don’t have to.")
+        case 2: return (.focus, "May I peek?", "I look for Claude Code and Codex on this Mac.")
+        default: return (.cheer, "All set!", "I live up in your menu bar. Click me any time.")
+        }
+    }
+
+    var body: some View {
+        let (mood, title, text) = words, moving = !quiet && !reduceMotion
+        VStack(spacing: 0) {
+            ZStack {
+                Canvas { g, s in Scene(night: false).draw(g, s) }
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { time in
+                    Canvas { g, s in Blob(mood: mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, in: CGRect(origin: .zero, size: s)) }
+                }
+                .frame(width: 168, height: 160).padding(.top, 8).accessibilityHidden(true)
+            }
+            .frame(height: 176).clipped()
+            VStack(spacing: 3) {
+                Text(title).font(.pip(20, .bold)).accessibilityAddTraits(.isHeader)
+                Text(text).font(.pip(13)).foregroundStyle(Look.soft)
+            }
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 12).padding(.horizontal, 16)
+            ScrollView {
+                Group {
+                    switch step {
+                    case 1: meet
+                    case 2: peek
+                    default: call
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 10) {
+                buttons
+                HStack(spacing: 6) {
+                    ForEach(1...Self.steps, id: \.self) { i in Capsule().fill(i == step ? Look.hot : Look.line).frame(width: i == step ? 22 : 8, height: 8) }
+                }
+                .accessibilityElement().accessibilityLabel("Step \(step) of \(Self.steps)")
+            }
+            .padding(.horizontal, 16).padding(.bottom, 14)
+        }
+    }
+
+    private var meet: some View {
+        VStack(spacing: 14) {
+            Text("What’s my name, and my color?").font(.pip(13, .semibold))
+            NameField().frame(width: 180)
+            HStack(spacing: 8) { CoatPicker(store: store, size: 30) }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var peek: some View {
+        VStack(spacing: 8) {
+            if store.helperOn != nil {
+                if asksForHelper {
+                    tile("Claude Code needs a small helper",
+                         "It adds a few lines to Claude Code’s settings, so I can hear questions and see your limits. In the terminal it also adds a status line. It never notes what you or Claude write. You can take it out in Settings.", Look.butter)
+                    if let p = store.helperProblem { Text(p + ".").font(.pip(12)).fixedSize(horizontal: false, vertical: true) }
+                } else {
+                    tile("Claude Code is ready", store.helperOn == true ? "My helper is in place." : "AI Cockpit’s helper already tells me everything.", Look.mint)
+                }
+            }
+            if store.hasCodex { tile("Codex is ready", "Nothing to set up.", Look.mint) }
+            if store.helperOn == nil && !store.hasCodex { tile("I can’t see either one yet", "That’s fine. I’ll notice when you start using them.", Look.tile) }
+        }
+    }
+
+    private var call: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Switch("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
+                   Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
+            Switch("Open at login", "I’m there when your Mac starts", loginSwitch($login))
+        }
+    }
+
+    private var asksForHelper: Bool { store.offerHelper }
+
+    @ViewBuilder private var buttons: some View {
+        switch step {
+        case 1: Wide("Nice to meet you", hot: true) { step = 2 }
+        case 2:
+            if asksForHelper {
+                HStack(spacing: 8) {
+                    Wide("Not now") { askedHelper = true; step = 3 }
+                    Wide("Add the helper", hot: true) { store.setHelper(true); if store.helperOn == true { askedHelper = true } }
+                }
+            } else { Wide("Next", hot: true) { step = 3 } }
+        default: Wide("Let’s go", hot: true) { askedNotify = true; step = Self.steps + 1 }
+        }
+    }
+
+    private func tile(_ title: String, _ text: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.pip(13, .semibold))
+            Text(text).font(.pip(12)).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 10)
+        .background(color, in: RoundedRectangle(cornerRadius: 16)).accessibilityElement(children: .combine)
+    }
+}
+
+private struct Wide: View {
+    var text: String, hot = false, action: () -> Void
+    init(_ text: String, hot: Bool = false, action: @escaping () -> Void) { self.text = text; self.hot = hot; self.action = action }
+    var body: some View {
+        Button(action: action) {
+            Text(text).font(.pip(14, .semibold)).frame(maxWidth: .infinity, minHeight: 36)
+                .foregroundStyle(hot ? Look.onHot : Look.ink).background(hot ? Look.hot : Look.tile, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The pet's own name. Empty means Pip.
+struct NameField: View {
+    @AppStorage(Key.name) private var name = ""
+    var body: some View {
+        TextField("Pip", text: Binding(get: { name }, set: { name = String($0.prefix(14)) }))
+            .textFieldStyle(.plain).font(.pip(14, .semibold)).multilineTextAlignment(.center)
+            .padding(.horizontal, 10).frame(height: 30).background(Look.tile, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.line)).accessibilityLabel("Name")
+            .help("Give me a name")
+    }
+}
+
+struct CoatPicker: View {
+    @ObservedObject var store: Store
+    var size: CGFloat = 24
+    @AppStorage(Key.coat) private var coat = Coat.mint
+    var body: some View {
+        ForEach(Coat.allCases) { c in
+            Button { coat = c; store.onChange() } label: {
+                Circle().fill(c.body).frame(width: size, height: size).padding(3)
+                    .overlay(Circle().strokeBorder(coat == c ? Look.hot : .clear, lineWidth: 2.5)).contentShape(Circle())
+            }
+            .buttonStyle(.plain).accessibilityLabel(c.rawValue).accessibilityAddTraits(coat == c ? .isSelected : [])
+        }
+    }
+}
+
+struct Switch: View {
+    var title: String, text: String
+    @Binding var on: Bool
+    init(_ title: String, _ text: String, _ on: Binding<Bool>) { self.title = title; self.text = text; _on = on }
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.pip(13, .semibold))
+                Text(text).font(.pip(12)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Toggle(title, isOn: $on).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(0x2b8f6c))
+        }
+    }
+}
+
+@MainActor func loginSwitch(_ on: Binding<Bool>) -> Binding<Bool> {
+    Binding(get: { on.wrappedValue }, set: { new in
+        try? new ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+        on.wrappedValue = SMAppService.mainApp.status == .enabled
+    })
+}

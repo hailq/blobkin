@@ -31,10 +31,18 @@ struct PipWindow: View {
     @ObservedObject var store: Store
     @State var page = Page.home
     var still = false // for pictures
+    @AppStorage(Key.welcome) private var welcome = 1
 
     static let size = CGSize(width: 340, height: 520)
 
     var body: some View {
+        Group { if welcome <= Welcome.steps && !store.isDemo { Welcome(store: store, step: $welcome) } else { pages } }
+            .foregroundStyle(Look.ink)
+            .background(Look.card)
+            .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    private var pages: some View {
         VStack(spacing: 0) {
             Header(store: store, still: still)
             Group {
@@ -58,9 +66,6 @@ struct PipWindow: View {
             }
             .padding(6).background(Look.tile)
         }
-        .foregroundStyle(Look.ink)
-        .background(Look.card)
-        .frame(width: Self.size.width, height: Self.size.height)
     }
 }
 
@@ -69,13 +74,14 @@ struct Header: View {
     var still: Bool
     @AppStorage(Key.coat) private var coat = Coat.mint
     @AppStorage(Key.quiet) private var quiet = false
+    @AppStorage(Key.name) private var name = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var booped: Date?
     @State private var boops = 0
 
     private var words: (String, String) {
         guard let s = store.snapshot else { return ("Waking up…", "Reading the last three weeks.") }
-        if booped != nil { return (["Boop!", "Hee hee!", "Hello, you.", "Again, again!"][boops % 4], "That tickles.") }
+        if booped != nil { return (["Boop!", "Hee hee!", "I’m \(name.isEmpty ? "Pip" : name)!", "Again, again!"][boops % 4], "That tickles.") }
         switch store.mood {
         case .happy: return s.limits.isEmpty && s.active.isEmpty ? ("Hello!", "Start Claude Code or Codex and I’ll watch.") : ("All calm!", "A good time for something big.")
         case .focus: return ("Shh, we’re working", "Nothing needs you right now.")
@@ -133,8 +139,8 @@ struct Header: View {
 struct Home: View {
     @ObservedObject var store: Store
     @AppStorage(Key.notify) private var notify = false
-    @AppStorage("askedNotify") private var asked = false
-    @AppStorage("askedHelper") private var askedHelper = false
+    @AppStorage(Key.askedNotify) private var asked = false
+    @AppStorage(Key.askedHelper) private var askedHelper = false
 
     var body: some View {
         ScrollView {
@@ -333,7 +339,6 @@ struct Tokens: View {
 
 struct Settings: View {
     @ObservedObject var store: Store
-    @AppStorage(Key.coat) private var coat = Coat.mint
     @AppStorage(Key.exact) private var exact = false
     @AppStorage(Key.quiet) private var quiet = false
     @AppStorage(Key.notify) private var notify = false
@@ -343,25 +348,16 @@ struct Settings: View {
         ScrollView {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Color").font(.pip(13, .semibold))
+                NameField().frame(maxWidth: 110)
                 Spacer()
-                ForEach(Coat.allCases) { c in
-                    Button { coat = c; store.onChange() } label: {
-                        Circle().fill(c.body).frame(width: 24, height: 24).padding(3)
-                            .overlay(Circle().strokeBorder(coat == c ? Look.hot : .clear, lineWidth: 2.5)).contentShape(Circle())
-                    }
-                    .buttonStyle(.plain).accessibilityLabel(c.rawValue).accessibilityAddTraits(coat == c ? .isSelected : [])
-                }
+                CoatPicker(store: store)
             }
-            toggle("Refill times", "When each limit fills up again", $exact)
-            toggle("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
+            Switch("Refill times", "When each limit fills up again", $exact)
+            Switch("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
-            if let on = store.helperOn { toggle("Claude helper", store.helperText, Binding(get: { on }, set: { store.setHelper($0) })) }
-            toggle("Quiet mode", "No movement and no sounds", $quiet)
-            toggle("Open at login", "Pip is there when your Mac starts", Binding(get: { login }, set: { on in
-                try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-                login = SMAppService.mainApp.status == .enabled
-            }))
+            if let on = store.helperOn { Switch("Claude helper", store.helperText, Binding(get: { on }, set: { store.setHelper($0) })) }
+            Switch("Quiet mode", "No movement and no sounds", $quiet)
+            Switch("Open at login", "Pip is there when your Mac starts", loginSwitch($login))
             HStack {
                 Text("Pip never goes online.").font(.pip(12)).foregroundStyle(Look.soft)
                 Spacer()
@@ -371,15 +367,5 @@ struct Settings: View {
         .padding(14)
         } // scrolls only when a message needs more room
         .scrollBounceBehavior(.basedOnSize)
-    }
-    private func toggle(_ title: String, _ text: String, _ on: Binding<Bool>) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.pip(13, .semibold))
-                Text(text).font(.pip(12)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            Toggle(title, isOn: on).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(0x2b8f6c))
-        }
     }
 }

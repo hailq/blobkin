@@ -4,7 +4,12 @@ import PipCore
 import SwiftUI
 import UserNotifications
 
-enum Key { static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify" }
+enum Key {
+    static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
+    static let askedNotify = "askedNotify", askedHelper = "askedHelper"
+    /// The step of the first run, past the last one when it is over.
+    static let welcome = "welcome"
+}
 
 /// Watches the files, keeps the latest snapshot, and tells you when a session needs you.
 @MainActor
@@ -83,6 +88,8 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         [Bundle.main.bundlePath + "/Contents/Helpers/pip-helper", (Bundle.main.executablePath! as NSString).deletingLastPathComponent + "/pip-helper"]
             .first(where: FileManager.default.isExecutableFile)
     }
+    var isDemo: Bool { demo != nil }
+    var hasCodex: Bool { FileManager.default.fileExists(atPath: (places.codex as NSString).deletingLastPathComponent) }
     /// Without any notes Pip cannot hear questions, so it offers its helper.
     var offerHelper: Bool { helperOn == false && !places.hasCockpit }
     var helperText: String {

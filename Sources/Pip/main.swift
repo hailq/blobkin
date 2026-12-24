@@ -35,6 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.start()
         updateIcon()
         if let file = option("--selfie") { selfie(file, after: option("--after").flatMap(Double.init) ?? 6) }
+        else if !store.isDemo, UserDefaults.standard.object(forKey: Key.welcome) == nil || UserDefaults.standard.integer(forKey: Key.welcome) <= Welcome.steps {
+            // First run: say hello without waiting for a click. The menu bar needs a moment to place the icon.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in if panel == nil { toggle() } }
+        }
     }
 
     /// Opens the real window, saves a picture of it and quits. For checking a build without touching the screen.
@@ -42,16 +46,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggle()
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
             if panel == nil { toggle() }
-            // Clicks at x,y from the window's bottom left corner, through the same path as a real click.
+            // Clicks at x,y from the window's bottom left corner, then keys, through the same queue as real ones.
+            var wait = 0.0
+            func later(_ make: @escaping (Int) -> NSEvent?) {
+                wait += 0.15
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in if let p = panel, let e = make(p.windowNumber) { NSApp.postEvent(e, atStart: false) } }
+            }
             for c in (option("--click") ?? "").split(separator: "/") {
                 let xy = c.split(separator: ",").compactMap { Double($0) }
-                guard xy.count == 2, let p = panel else { continue }
+                guard xy.count == 2 else { continue }
                 for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                    p.sendEvent(NSEvent.mouseEvent(with: t, location: CGPoint(x: xy[0], y: xy[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: p.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
-                    RunLoop.main.run(until: Date() + 0.15)
+                    later { NSEvent.mouseEvent(with: t, location: CGPoint(x: xy[0], y: xy[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: $0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) }
                 }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            for c in option("--type") ?? "" {
+                later { NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: $0, context: nil, characters: String(c), charactersIgnoringModifiers: String(c), isARepeat: false, keyCode: 0) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.5) { [self] in
                 if let v = panel?.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                     v.cacheDisplay(in: v.bounds, to: r)
                     try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file))

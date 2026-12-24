@@ -5,6 +5,7 @@ A small menu bar friend for the Mac that watches your Claude Code and Codex sess
 - Pip's face shows what is going on: calm, working, needs you, finished, low on cookies, out of cookies.
 - Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week.
 - It can send a notification when a session needs you.
+- The first time, Pip says hello: a name and a color, then the Claude helper, notifications and opening at login. Nothing is on until you click it.
 
 Pip works with files on this Mac. It has no account, no server and no network code.
 
@@ -23,6 +24,7 @@ Claude Code's own logs do not say when it is waiting for an answer, so Pip offer
     scripts/build-app.sh && open build/Pip.app
     swift test
     swift run Pip --demo wave     # made-up data: happy, focus, wave, cheer, hungry, nap
+    defaults delete app.pip.menubar   # start over with the first run (quit Pip before)
     swift run Pip --dump          # what Pip sees, as JSON
 
 ## Where the data comes from
@@ -35,7 +37,7 @@ Claude Code's own logs do not say when it is waiting for an answer, so Pip offer
 
 ## Before other people can use it
 
-- First run, weather, outfits and the desktop pet from the prototype.
+- Weather, outfits and the desktop pet from the prototype.
 - A final name, a Developer ID signature and notarization.
 
 `Sources/PipCore` reads the data and adds or removes the helper. `Sources/PipNotes` and `Sources/pip-helper` are the helper itself. `Sources/Pip` is the drawing, the window and the menu bar.
