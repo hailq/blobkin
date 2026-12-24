@@ -70,17 +70,19 @@ struct Blob {
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
 
-    func draw(_ context: GraphicsContext, in rect: CGRect) {
+    func draw(_ context: GraphicsContext, in rect: CGRect) { draw(Pen(context), in: rect) }
+
+    private func draw(_ context: Pen, in rect: CGRect) {
         let box = tiny ? friend.tinyBox : Self.box, k = min(rect.width / box.width, rect.height / box.height)
         var g = context
         g.translateBy(x: rect.midX - box.midX * k, y: rect.midY - box.midY * k)
         g.scaleBy(x: k, y: k)
         let ink = Color(0x3a1c38), robot = friend == .robot, face = robot ? Color(0xc9fff0) : ink, bold: CGFloat = tiny ? 1.7 : 1
         func wave(_ seconds: Double) -> Double { time.map { (1 - cos($0 * 2 * .pi / seconds)) / 2 } ?? 0 }
-        func line(_ c: GraphicsContext, _ d: String, _ color: Color, _ w: CGFloat) {
+        func line(_ c: Pen, _ d: String, _ color: Color, _ w: CGFloat) {
             c.stroke(Path(svg: d), with: .color(color), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
         }
-        func oval(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ color: Color) {
+        func oval(_ c: Pen, _ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ color: Color) {
             c.fill(Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)), with: .color(color))
         }
 
@@ -108,7 +110,7 @@ struct Blob {
         }
         if mood == .nap { squash(1.1, 0.71) }
 
-        func arm(_ c: GraphicsContext, _ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) {
+        func arm(_ c: Pen, _ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) {
             let q = "M\(x1) \(y1)Q\((x1 + x2) / 2 + (x2 > 100 ? 8 : -8)) \((y1 + y2) / 2 + 8) \(x2) \(y2)"
             line(c, q, x1 < 100 ? coat.body : coat.shade, 17)
         }
@@ -125,7 +127,8 @@ struct Blob {
 
         let body = Path(svg: friend.outline)
         a.fill(body, with: .color(coat.body))
-        a.drawLayer { c in
+        do {
+            var c = a
             c.clip(to: body)
             c.fill(Path(svg: "M126 20Q170 110 112 190H200V20Z"), with: .color(coat.shade.opacity(0.5)))
             c.translateBy(x: 68, y: 58); c.rotate(by: .degrees(-28))
@@ -168,10 +171,13 @@ struct Blob {
         if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: mood, a) } }
     }
 
-    @MainActor func image(_ size: CGSize, scale: CGFloat = 2, headroom: CGFloat = 0) -> NSImage {
-        let r = ImageRenderer(content: Canvas { c, s in draw(c, in: CGRect(x: 0, y: headroom, width: s.width, height: s.height - headroom)) }.frame(width: size.width, height: size.height))
-        r.scale = scale
-        return r.nsImage ?? NSImage(size: size)
+    func image(_ size: CGSize, scale: CGFloat = 2, headroom: CGFloat = 0) -> NSImage {
+        let picture = NSImage(size: size)
+        guard let g = CGContext(data: nil, width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return picture }
+        g.translateBy(x: 0, y: size.height * scale); g.scaleBy(x: scale, y: -scale)
+        draw(Pen(g), in: CGRect(x: 0, y: headroom, width: size.width, height: size.height - headroom))
+        return g.makeImage().map { NSImage(cgImage: $0, size: size) } ?? picture
     }
 }
 

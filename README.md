@@ -6,7 +6,7 @@ A small menu bar friend for the Mac that watches your Claude Code and Codex sess
 
 ## Install
 
-1. Download the `.dmg` from the [latest release](https://github.com/hailq/blobkin/releases/latest). It needs macOS 14 or newer and works on Apple silicon and Intel.
+1. Download the `.dmg` from the [latest release](https://github.com/hailq/blobkin/releases/latest). It needs macOS 12 or newer and works on Apple silicon and Intel.
 2. Open it and drag Blobkin into Applications.
 3. Start Blobkin and look for the blob in the menu bar.
 

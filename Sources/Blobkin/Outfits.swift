@@ -19,7 +19,7 @@ enum Hat: String, CaseIterable, Identifiable {
         }
     }
 
-    func draw(_ g: GraphicsContext) {
+    func draw(_ g: Pen) {
         func dot(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ color: UInt32, _ ry: CGFloat? = nil) {
             let ry = ry ?? rx
             g.fill(Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)), with: .color(Color(color)))
@@ -49,7 +49,7 @@ enum Gear {
     private static func shades(_ w: Weather, _ mood: Mood) -> Bool { w.day && mood == .happy && w.kind == .sun && Scenery(w).gray < 0.4 }
     /// Changes when the clothes do, so the desktop pet knows when to draw again.
     static func worn(_ w: Weather?, _ mood: Mood) -> String { w.map { "\($0.chilly) \($0.wet) \(shades($0, mood)) \($0.air?.mask == true)" } ?? "" }
-    static func draw(_ w: Weather, friend: Friend, mood: Mood, _ g: GraphicsContext) {
+    static func draw(_ w: Weather, friend: Friend, mood: Mood, _ g: Pen) {
         func fill(_ d: String, _ c: UInt32) { g.fill(Path(svg: d), with: .color(Color(c))) }
         if w.chilly {
             fill("M126 160L132 190H152L144 156Z", 0xc94e70)
@@ -125,7 +125,7 @@ struct Outfits: View {
             }
             .padding(12)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .calmScroll()
     }
 }
 

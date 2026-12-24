@@ -103,7 +103,7 @@ struct SkyCard: View {
     private static let colors: [UInt32] = [0x3fae6b, 0xe8b82e, 0xf08a3c, 0xd9445c, 0x8f5bbd, 0x7a2e3e]
 
     var body: some View {
-        let f = Locale.current.measurementSystem == .us, more = weather.more(fahrenheit: f), air = weather.air(miles: f)
+        let f = usesFahrenheit, more = weather.more(fahrenheit: f), air = weather.air(miles: f)
         let dry = { var w = weather; w.air = nil; return w }() // the air has its own line below
         VStack(alignment: .leading, spacing: 7) {
             VStack(alignment: .leading, spacing: 1) {

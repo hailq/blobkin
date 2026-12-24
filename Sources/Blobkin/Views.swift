@@ -1,5 +1,4 @@
 import BlobkinCore
-import ServiceManagement
 import SwiftUI
 
 private func mix(_ light: UInt32, _ dark: UInt32) -> Color {
@@ -148,7 +147,7 @@ struct Header: View {
                 HStack(spacing: 4) {
                     Image(systemName: w.symbol).accessibilityHidden(true)
                     Text(city.name)
-                    Text(w.words(fahrenheit: Locale.current.measurementSystem == .us)).layoutPriority(1)
+                    Text(w.words(fahrenheit: usesFahrenheit)).layoutPriority(1)
                 }
                 .accessibilityElement(children: .combine)
                     .font(.pip(11, .medium)).lineLimit(1).padding(.horizontal, 8).frame(height: 20).background(Look.card, in: Capsule())
@@ -392,13 +391,13 @@ struct Settings: View {
     @AppStorage(Key.exact) private var exact = false
     @AppStorage(Key.quiet) private var quiet = false
     @AppStorage(Key.notify) private var notify = false
-    @State private var login = SMAppService.mainApp.status == .enabled
+    @State private var login = LoginItem.on
 
     var body: some View {
         ScrollView {
         VStack(alignment: .leading, spacing: 12) {
             Switch("Refill times", "When each limit fills up again", $exact)
-            Switch("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
+            Switch("Notifications", store.notificationsBlocked ? "Turned off in \(macSettings), Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
             if let on = store.helperOn { Switch("Claude helper", store.helperText, Binding(get: { on }, set: { store.setHelper($0) })) }
             Switch("Desktop pet", "Drag me around, or click for a boop", $pet)
@@ -413,6 +412,6 @@ struct Settings: View {
         }
         .padding(14)
         } // scrolls only when a message needs more room
-        .scrollBounceBehavior(.basedOnSize)
+        .calmScroll()
     }
 }

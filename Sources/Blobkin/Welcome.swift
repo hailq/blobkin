@@ -1,5 +1,4 @@
 import BlobkinCore
-import ServiceManagement
 import SwiftUI
 
 /// The first run: meet Pip, look for Claude Code and Codex, choose how Pip may call you.
@@ -17,7 +16,7 @@ struct Welcome: View {
     @AppStorage(Key.askedNotify) private var askedNotify = false
     @AppStorage(Key.askedHelper) private var askedHelper = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var login = SMAppService.mainApp.status == .enabled
+    @State private var login = LoginItem.on
 
     private var words: (Mood, String, String) {
         switch step {
@@ -53,7 +52,7 @@ struct Welcome: View {
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .calmScroll()
             VStack(spacing: 10) {
                 buttons
                 HStack(spacing: 6) {
@@ -93,7 +92,7 @@ struct Welcome: View {
 
     private var call: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Switch("Notifications", store.notificationsBlocked ? "Turned off in System Settings, Notifications" : "A tap on the shoulder when a session needs you",
+            Switch("Notifications", store.notificationsBlocked ? "Turned off in \(macSettings), Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
             Switch("Open at login", "I’m there when your Mac starts", loginSwitch($login))
             Switch("Desktop pet", "I can also sit on your desktop", $pet)
@@ -184,7 +183,7 @@ struct Switch: View {
 
 @MainActor func loginSwitch(_ on: Binding<Bool>) -> Binding<Bool> {
     Binding(get: { on.wrappedValue }, set: { new in
-        try? new ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-        on.wrappedValue = SMAppService.mainApp.status == .enabled
+        try? LoginItem.set(new)
+        on.wrappedValue = LoginItem.on
     })
 }

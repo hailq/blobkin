@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Blobkin",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v12)],
     targets: [
         .target(name: "BlobkinNotes"),
         .executableTarget(name: "blobkin-helper", dependencies: ["BlobkinNotes"]),

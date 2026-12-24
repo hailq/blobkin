@@ -26,7 +26,7 @@ enum Demo {
     }
 
     /// Saves pictures of the icon, every mood and every page. Used to check the drawings and to build the app icon.
-    @MainActor static func pictures(to folder: String) {
+    @available(macOS 13, *) @MainActor static func pictures(to folder: String) {
         func save(_ image: NSBitmapImageRep, _ name: String) { try? image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + "/" + name + ".png")) }
         func rep(_ image: NSImage) -> NSBitmapImageRep { NSBitmapImageRep(data: image.tiffRepresentation!)! }
         let icon = ImageRenderer(content: AppIcon()); save(rep(icon.nsImage!), "icon")

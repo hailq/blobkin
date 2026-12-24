@@ -155,7 +155,7 @@ if args.contains("--dump") {
     MainActor.assumeIsolated {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        if let folder = option("--pictures") { Demo.pictures(to: folder); return }
+        if let folder = option("--pictures") { if #available(macOS 13, *) { Demo.pictures(to: folder) } else { print("Needs macOS 13.") }; return }
         let delegate = AppDelegate(demo: option("--demo").flatMap(Mood.init))
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
