@@ -51,6 +51,11 @@ final class Pet: NSObject {
     init(store: Store, open: @escaping (CGRect) -> Void) {
         self.store = store; self.open = open
         super.init()
+        store.focus.onStart = { [weak self] in
+            guard let self, body != nil else { return }
+            chatting = false
+            say(Say(title: "Glasses on!", text: "\(store.focus.timer?.minutes ?? 0) minutes of focus. I’ll only speak up for questions."), for: 5)
+        }
         skyWatch = store.sky.objectWillChange.sink { [weak self] in self?.changed() }
         let c = NotificationCenter.default
         c.addObserver(self, selector: #selector(changed), name: .NSProcessInfoPowerStateDidChange, object: nil)
@@ -131,6 +136,8 @@ final class Pet: NSObject {
     private var words: Say? {
         if let talk, question.map(Store.key) == nil || question.map(Store.key) == talk.known { return talk.say }
         if let q = question { return Say(title: q.name, text: q.detail, button: store.app(for: q) != nil ? "Show me" : "Got it", session: q) }
+        if store.focus.timer != nil { return nil }
+        if let t = store.focus.finished { return Say(title: Focus.doneTitle, text: Focus.done(t), button: "Got it") }
         // Quiet mode keeps only the questions.
         if !UserDefaults.standard.bool(forKey: Key.quiet), store.mood == .cheer, let d = store.visible.first(where: { $0.state == .finished }) {
             return Say(title: d.name, text: "is finished!", button: "Got it", session: d)
@@ -145,7 +152,7 @@ final class Pet: NSObject {
             let view = NSHostingView(rootView: Bubble(say: w) { [weak self] in
                 guard let self else { return }
                 self.quiet()
-                guard let s = w.session else { self.openWindow(); return }
+                guard let s = w.session else { if w.button == "Got it" { store.focus.putAway() } else { self.openWindow() }; return }
                 if w.button == "Show me" { store.show(s) } else { store.dismiss(s) }
             })
             let p = bubble ?? Self.panel(.zero)
@@ -183,7 +190,7 @@ final class Pet: NSObject {
         if lively { view?.play(asleep ? .stir : Touch.move(friend, spot)) }
         var s = store.snapshot
         s?.sessions = store.visible
-        let facts = s.map { Smalltalk.facts($0, now: store.now, weather: store.sky.now, fahrenheit: usesFahrenheit) { refill($0, now: store.now) } } ?? []
+        let facts = s.map { Smalltalk.facts($0, now: store.now, weather: store.sky.now, fahrenheit: usesFahrenheit, focus: store.focus.left) { refill($0, now: store.now) } } ?? []
         turn = chatting ? turn + 1 : 0
         let word = asleep ? "Five more minutes…" : Touch.word(friend, spot, boops), i = turn % (facts.count + 1)
         boops += 1
@@ -201,7 +208,9 @@ final class Pet: NSObject {
     }
     var menu: NSMenu {
         let m = NSMenu()
-        for (t, a) in [("Open Blobkin", #selector(openWindow)), ("Hide from the Desktop", #selector(hide))] { m.addItem(withTitle: t, action: a, keyEquivalent: "").target = self }
+        m.addItem(withTitle: "Open Blobkin", action: #selector(openWindow), keyEquivalent: "").target = self
+        store.focus.addItems(to: m)
+        m.addItem(withTitle: "Hide from the Desktop", action: #selector(hide), keyEquivalent: "").target = self
         return m
     }
     /// Next to Pip and its bubble, so neither is covered.

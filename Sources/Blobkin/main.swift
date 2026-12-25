@@ -30,7 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.button?.target = self
-        item.button?.action = #selector(toggle)
+        item.button?.action = #selector(pressed)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.imagePosition = .imageLeading
         store.onChange = { [weak self] in self?.updateIcon(); self?.pet.update() }
         store.onShow = { [weak self] in self?.close() }
@@ -76,8 +77,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
             }
-            // Real clicks on the desktop pet, like 75,140/75,50 or 75,50,2 for a double click.
+            // Real clicks on the desktop pet, like 75,140/75,50, or 75,50,2 for a double click.
             for (n, c) in (option("--boop") ?? "").split(separator: "/").enumerated() {
+                if c == "button" {
+                    // The button in the pet's bubble.
+                    wait += 0.7
+                    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
+                        guard let b = pet.bubble else { print("no bubble"); return }
+                        for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                            NSEvent.mouseEvent(with: t, location: CGPoint(x: b.frame.width / 2, y: 28), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: b.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map { NSApp.postEvent($0, atStart: false) }
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in print("after the button: \(pet.saying ?? "nothing"), \(store.mood)") }
+                    }
+                    continue
+                }
                 let v = c.split(separator: ",").compactMap { Double($0) }
                 guard v.count > 1 else { continue }
                 wait += 0.7
@@ -112,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: name + ".png")))
                 }
                 print("menu bar: \(shown), title '\(item.button?.title ?? "")', at \(item.button?.window?.frame ?? .zero), window open \(panel?.isVisible == true)")
+                func titles(_ m: NSMenu) -> String { m.items.filter { !$0.isSeparatorItem }.map { $0.title + ($0.submenu.map { " (\(titles($0)))" } ?? "") }.joined(separator: ", ") }
+                print("menus: \(titles(menu)); pet: \(titles(pet.menu)); says: \(pet.saying ?? "nothing")")
                 NSApp.terminate(nil)
             }
         }
@@ -122,13 +137,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateIcon() {
         let coat = Coat(rawValue: UserDefaults.standard.string(forKey: Key.coat) ?? "") ?? .mint, mood = store.mood, waiting = store.waiting
-        let look = "\(Friend.chosen) \(coat) \(mood) \(waiting)"
+        let left = store.focus.left
+        let look = "\(Friend.chosen) \(coat) \(mood) \(waiting)" + (left.map { " focus \($0)" } ?? "")
         guard look != shown, let button = item.button else { return }
         shown = look
         button.image = Blob(friend: .chosen, mood: mood, coat: coat, tiny: true).image(CGSize(width: 24, height: 19))
-        button.title = waiting > 0 ? " \(waiting)" : ""
-        button.setAccessibilityLabel(waiting > 0 ? "Blobkin, \(waiting) waiting" : "Blobkin, \(mood.rawValue)")
+        button.title = waiting > 0 ? " \(waiting)" : left.map { " \($0)m" } ?? ""
+        button.setAccessibilityLabel(waiting > 0 ? "Blobkin, \(waiting) waiting" : left.map { "Blobkin, focusing, \($0) minutes left" } ?? "Blobkin, \(mood.rawValue)")
     }
+
+    /// A click opens the window, a right-click or Control-click the menu.
+    @objc private func pressed() {
+        let e = NSApp.currentEvent
+        guard e?.type == .rightMouseUp || (e?.type == .leftMouseUp && e?.modifierFlags.contains(.control) == true) else { toggle(); return }
+        if panel != nil { close() }
+        item.menu = menu
+        item.button?.performClick(nil)
+        item.menu = nil // so the next click opens the window again
+    }
+    private var menu: NSMenu {
+        let m = NSMenu()
+        m.addItem(withTitle: "Open Blobkin", action: #selector(openFromMenu), keyEquivalent: "").target = self
+        store.focus.addItems(to: m)
+        m.addItem(.separator())
+        m.addItem(withTitle: "Quit Blobkin", action: #selector(NSApplication.terminate), keyEquivalent: "")
+        return m
+    }
+    @objc private func openFromMenu() { closedAt = .distantPast; if panel == nil { toggle() } }
 
     @objc private func toggle() { flip(beside: nil) }
 

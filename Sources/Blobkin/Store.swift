@@ -6,13 +6,16 @@ import UserNotifications
 
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
-    static let askedNotify = "askedNotify", askedHelper = "askedHelper"
+    static let focus = "focus", askedNotify = "askedNotify", askedHelper = "askedHelper"
     static let friend = "friend", hat = "hat", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY"
     /// The step of the first run, past the last one when it is over.
     static let welcome = "welcome"
     /// Put away with "Got it": the hint on how to see that provider's cookies.
     static func hint(_ p: Provider) -> String { "hint-\(p.rawValue)" }
 }
+
+/// A test flag with a number, like --wind 45.
+func number(_ flag: String) -> Double? { option(flag).flatMap(Double.init) }
 
 /// Watches the files, keeps the latest snapshot, and tells you when a session needs you.
 @MainActor
@@ -22,7 +25,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     @Published var notificationsBlocked = false
     var onChange: () -> Void = {}
 
-    let sky: Sky
+    let sky: Sky, focus: Focus
     private let demo: Snapshot?
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
@@ -39,19 +42,21 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         self.demo = demo
         let night = option("--weather")?.hasSuffix("-night") == true
         let kind = option("--weather").flatMap { Weather.Kind(rawValue: $0.replacingOccurrences(of: "-night", with: "")) }
-func number(_ flag: String) -> Double? { option(flag).flatMap(Double.init) }
         sky = Sky(fixed: kind.map {
             let feels = number("--feels") ?? ($0 == .snow ? -3 : 13)
             return Weather(kind: $0, celsius: feels + 1, day: !night, at: Date(), feels: feels, low: feels - 4, high: feels + 3, rain: $0 == .sun ? 5 : 80, humidity: number("--humidity") ?? 60,
                            cover: number("--cover"), wind: number("--wind") ?? 8, strength: number("--strength") ?? 0.6, air: number("--air").map { Air(aqi: Int($0), at: Date()) })
         })
+        focus = Focus(keep: demo == nil)
         super.init()
         snapshot = demo
+        focus.onChange = { [weak self] in self?.objectWillChange.send(); self?.onChange() }
     }
 
     func start() {
         // Notifications need a real app bundle. The bare program (used for tests) goes without.
         if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
+        focus.check()
         guard demo == nil else { return }
         sky.start()
         if let program = Self.helperProgram { Helper(places).update(from: program) }
@@ -167,7 +172,10 @@ func number(_ flag: String) -> Double? { option(flag).flatMap(Double.init) }
     var mood: Mood {
         guard var s = snapshot else { return .nap }
         s.sessions = visible
-        return Mood(s, now: now)
+        let mood = Mood(s, now: now)
+        // Questions always win. Everything else waits until the focus timer is done.
+        if mood == .wave { return mood }
+        return focus.timer != nil ? .focus : focus.finished != nil ? .cheer : mood
     }
 
     static func key(_ s: Session) -> String { "\(s.id)@\(Int(s.since))" }

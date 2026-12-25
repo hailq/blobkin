@@ -93,6 +93,10 @@ struct Header: View {
     private var words: (String, String) {
         guard let s = store.snapshot else { return ("Waking up…", "Reading the last three weeks.") }
         if booped != nil { return (LivePip.giggle(boops), "That tickles.") }
+        if store.mood != .wave {
+            if store.focus.timer != nil { return ("Shh, focusing", store.focus.leftWords + ". Only questions get through.") }
+            if let t = store.focus.finished { return (Focus.doneTitle, Focus.done(t)) }
+        }
         switch store.mood {
         case .happy: return s.limits.isEmpty && s.active.isEmpty ? ("Hello!", "Start Claude Code or Codex and I’ll watch.") : ("All calm!", "A good time for something big.")
         case .focus: return ("Shh, we’re working", "Nothing needs you right now.")
@@ -164,6 +168,17 @@ struct Home: View {
         ScrollView {
             VStack(spacing: 8) {
                 if let w = sky.now, let c = sky.city { SkyCard(city: c, weather: w) }
+                if store.focus.timer != nil {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Focus timer").font(.pip(14, .semibold))
+                            Text(store.focus.leftWords).font(.pip(12))
+                        }
+                        Spacer()
+                        Pill("Stop") { store.focus.stop() }
+                    }
+                    .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 7).background(Look.lilac, in: RoundedRectangle(cornerRadius: 16))
+                }
                 if let s = store.snapshot {
                     if store.offerHelper && !askedHelper {
                         VStack(alignment: .leading, spacing: 8) {

@@ -16,12 +16,14 @@ public struct Fact: Equatable, Sendable {
 
 public enum Smalltalk {
     /// Everything worth telling, the most useful first. `s.sessions` holds only the sessions still on show.
-    /// An empty list means there is nothing to say but a giggle. `clock` writes a refill time.
-    public static func facts(_ s: Snapshot, now: Millis, weather: Weather? = nil, fahrenheit: Bool = false, clock: (Millis) -> String) -> [Fact] {
+    /// An empty list means there is nothing to say but a giggle.
+    /// `focus` is the minutes left on the focus timer, `clock` writes a refill time.
+    public static func facts(_ s: Snapshot, now: Millis, weather: Weather? = nil, fahrenheit: Bool = false, focus: Int? = nil, clock: (Millis) -> String) -> [Fact] {
         let asking = s.sessions.filter { $0.state == .needs && !$0.limitReached }
         let done = s.sessions.filter { $0.state == .finished }
         let busy = s.sessions.filter { $0.state == .working }.sorted { $0.since < $1.since }
         var out = asking.map { Fact(title: $0.name, text: $0.detail, offer: .show, session: $0) }
+        if let focus { out.append(Fact(title: "Focusing", text: "\(focus) min left")) }
         out += done.map { Fact(title: $0.name, text: "is finished!", offer: .show, session: $0) }
 
         let jars = s.active.compactMap { p in s.jar(p, at: now).map { (left: $0.left(at: now), fact: cookies(p, $0, now, clock)) } }.sorted { $0.left < $1.left }

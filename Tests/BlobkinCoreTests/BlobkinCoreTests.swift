@@ -360,4 +360,18 @@ final class BlobkinCoreTests: XCTestCase {
         let tight = Smalltalk.beside(CGRect(x: 200, y: 0, width: 150, height: 171), size, in: CGRect(x: 0, y: 0, width: 600, height: 600))
         XCTAssertTrue(tight.x >= 8 && tight.x + 340 <= 592 && tight.y >= 8)
     }
+
+    func testFocusTimer() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000), t = FocusTimer(minutes: 25, from: start)
+        XCTAssertEqual([0, 1, 60, 1439, 1441, 1499].map { t.left(at: start + $0) }, [25, 25, 24, 2, 1, 1])
+        XCTAssertEqual([0, 1, 60, 1499].map { t.nextChange(at: start + $0) }, [60, 59, 60, 1])
+        XCTAssertEqual([1499, 1500, 2099, 2100].map { t.phase(at: start + $0) }, [.running, .finished, .finished, .missed])
+        XCTAssertEqual(t.left(at: start + 5000), 0)
+        // Focus comes after a question and before everything else.
+        let now: Millis = 1_700_000_000_000
+        func s(_ n: String, _ state: Session.State) -> Session { Session(id: n, provider: .claude, project: n, state: state, detail: "Working", since: now, last: now) }
+        let f = Smalltalk.facts(Snapshot(at: now, sessions: [s("a", .finished), s("b", .needs)], limits: [], week: [], projects: [], active: []), now: now, focus: 18) { _ in "" }
+        XCTAssertEqual(f.map(\.title), ["b", "Focusing", "a"])
+        XCTAssertEqual(f[1].text, "18 min left")
+    }
 }
