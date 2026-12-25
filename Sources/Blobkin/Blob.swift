@@ -67,6 +67,9 @@ struct Blob {
     var hat = Hat.none, weather: Weather? = nil
     /// Eyes shut or open. Nil lets `time` decide.
     var blink: Bool? = nil
+    /// Too many clicks: spirals for eyes and stars around the head. One round takes `spin` seconds.
+    var dizzy = false
+    static let spin = 1.2
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
 
@@ -100,7 +103,9 @@ struct Blob {
 
         var a = g // the whole body, moving
         func squash(_ x: CGFloat, _ y: CGFloat) { a.translateBy(x: 100, y: 178); a.scaleBy(x: x, y: y); a.translateBy(x: -100, y: -178) }
-        if hop > 0 { a.translateBy(x: 0, y: -40 * sin(hop * .pi)) }
+        let round = dizzy ? (time ?? 0) / Self.spin * 2 * .pi : 0
+        if dizzy { a.translateBy(x: 100, y: 178); a.rotate(by: .degrees((weather?.wet == true ? 2 : 6) * sin(round))); a.translateBy(x: -100, y: -178) }
+        else if hop > 0 { a.translateBy(x: 0, y: -40 * sin(hop * .pi)) }
         else {
             switch mood {
             case .nap: squash(1 + 0.04 * wave(3.4), 1 - 0.05 * wave(3.4))
@@ -123,7 +128,7 @@ struct Blob {
             for (d, color) in [("M40 84L42 26L84 54Z", coat.body), ("M160 84L158 26L116 54Z", coat.shade)] { a.fill(Path(svg: d), with: .color(color)); line(a, d, color, 10) }
             if !tiny { a.fill(Path(svg: "M50 66L51 42L68 54Z"), with: .color(Color(0xffb3c4))) }
         }
-        if robot, hat == .none || hat == .flower { line(a, "M100 46V24", coat.shade, 7 * bold); oval(a, 100, 20, 10, 10, Color(0xff7a9c)) }
+        if robot, [.none, .flower, .hearts].contains(hat) { line(a, "M100 46V24", coat.shade, 7 * bold); oval(a, 100, 20, 10, 10, Color(0xff7a9c)) }
 
         let body = Path(svg: friend.outline)
         a.fill(body, with: .color(coat.body))
@@ -151,7 +156,17 @@ struct Blob {
             for x: CGFloat in [76, 124] { oval(eyes, x, y, r * (tiny ? 1.35 : 1), r * (tiny ? 1.35 : 1), face); if !tiny { oval(eyes, x - 3, y - 3, 3, 3, robot ? ink : .white) } }
         }
         func arcs(_ s: Int) { for x in [66, 114] { line(a, "M\(x) 104q10 \(s) 20 0", face, 6 * bold) } }
-        switch mood {
+        if dizzy {
+            for x: CGFloat in [76, 124] {
+                var p = Path()
+                for i in 0...40 {
+                    let r = CGFloat(i) / 40 * 13, w = Double(i) / 40 * 4.4 * .pi + round * (x < 100 ? 1 : -1), at = CGPoint(x: x + r * cos(w), y: 102 + r * sin(w))
+                    if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+                }
+                a.stroke(p, with: .color(face), style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
+            }
+            line(a, "M84 128q5-8 10 0q5 8 10 0q5-8 11 0", face, 5.5)
+        } else { switch mood {
         case .happy: open(102, 9); line(a, "M88 119q12 12 24 0", face, 5.5 * bold)
         case .focus:
             open(106, tiny ? 5 : 7)
@@ -167,8 +182,16 @@ struct Blob {
             open(102, 9); line(a, "M86 124q5-7 10 0q5 7 10 0q5-7 8-2", face, 5.5 * bold)
             a.fill(Path(svg: "M150 58q14 18 0 22q-14-4 0-22Z"), with: .color(Color(0x6fb6f2)))
         case .nap: arcs(10); line(a, "M95 124q5 5 10 0", face, 5.5 * bold)
+        } }
+        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy ? .cheer : mood, a) } } // no sunglasses over the spirals
+        if dizzy, !tiny {
+            for i in 0..<4 {
+                let w = round + Double(i) * .pi / 2
+                var s = g
+                s.translateBy(x: 100 + 74 * cos(w), y: 52 + 13 * sin(w)); let k = 1 + 0.3 * sin(w); s.scaleBy(x: k, y: k)
+                s.fill(Path(svg: "M0 -11L3.2 -3.6L11 -3L5 2.2L7 10L0 5.8L-7 10L-5 2.2L-11 -3L-3.2 -3.6Z"), with: .color(Color(i % 2 == 0 ? 0xffd166 : 0xfff3c4)))
+            }
         }
-        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: mood, a) } }
     }
 
     func image(_ size: CGSize, scale: CGFloat = 2, headroom: CGFloat = 0) -> NSImage {

@@ -7,7 +7,7 @@ import UserNotifications
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let focus = "focus", askedNotify = "askedNotify", askedHelper = "askedHelper", askedUpdates = "askedUpdates"
-    static let friend = "friend", hat = "hat", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY"
+    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY"
     /// The step of the first run, past the last one when it is over.
     static let welcome = "welcome"
     /// Put away with "Got it": the hint on how to see that provider's cookies.

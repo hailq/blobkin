@@ -7,7 +7,7 @@ import SwiftUI
 struct LivePip: View {
     @ObservedObject var store: Store
     @ObservedObject var sky: Sky
-    var booped: Date?, moving = true, fps = 30.0
+    var booped: Date?, dizzy = false, moving = true, fps = 30.0
     /// Free space above, so a hat is not cut off in a jump.
     var headroom: CGFloat = 0
     @AppStorage(Key.friend) private var friend = Friend.blob
@@ -17,11 +17,11 @@ struct LivePip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let moving = moving && !quiet && !reduceMotion
+        let moving = moving && !quiet && !reduceMotion, hat = Together.hat(hat)
         TimelineView(.animation(minimumInterval: 1 / fps, paused: !moving)) { time in
             Canvas { g, s in
                 let hop = booped.map { min(1, time.date.timeIntervalSince($0) / 0.5) } ?? 1
-                Blob(friend: friend, mood: store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0, hat: hat, weather: sky.now)
+                Blob(friend: friend, mood: dizzy ? .happy : store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0, hat: hat, weather: sky.now, dizzy: dizzy)
                     .draw(g, in: CGRect(x: 0, y: headroom, width: s.width, height: s.height - headroom))
             }
         }
@@ -47,6 +47,7 @@ final class Pet: NSObject {
     private var talk: (say: Say, known: String?)?
     /// Which fact comes next while someone keeps clicking.
     private var turn = 0, boops = 0, chatting = false
+    private var spin = Spin(), dizzy = false
 
     init(store: Store, open: @escaping (CGRect) -> Void) {
         self.store = store; self.open = open
@@ -83,7 +84,19 @@ final class Pet: NSObject {
         let hungry = store.mood == .hungry
         if hungry, !wasHungry { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
+        greet()
         speak()
+    }
+
+    /// Once on a special day, when someone is at the Mac and nothing else is going on.
+    private func greet() {
+        let u = UserDefaults.standard
+        guard let day = Together.special, store.snapshot != nil, question == nil, talk == nil, store.focus.timer == nil, !u.bool(forKey: Key.quiet),
+              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < 60 || option("--date") != nil else { return }
+        let mark = "\(day) \(Calendar.current.component(.year, from: Together.today))"
+        guard u.string(forKey: Key.greeted) != mark else { return }
+        u.set(mark, forKey: Key.greeted)
+        say(Say(title: day.title, text: day.text), for: 8)
     }
 
     private static func panel(_ size: CGSize) -> NSPanel {
@@ -112,7 +125,7 @@ final class Pet: NSObject {
 
     private func paint() {
         let u = UserDefaults.standard
-        let blob = Blob(friend: .chosen, mood: store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none, weather: store.sky.now)
+        let blob = Blob(friend: .chosen, mood: dizzy ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: store.sky.now, dizzy: dizzy)
         view?.show(blob, moving: lively && seen && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
     }
 
@@ -188,6 +201,7 @@ final class Pet: NSObject {
     /// A click: Pip reacts to where it was touched and tells the most useful thing. More clicks tell the rest.
     func boop(_ spot: Touch.Spot = .face) {
         let friend = Friend.chosen, asleep = store.mood == .nap
+        if twirl() { return }
         if lively { view?.play(asleep ? .stir : Touch.move(friend, spot)) }
         var s = store.snapshot
         s?.sessions = store.visible
@@ -200,6 +214,16 @@ final class Pet: NSObject {
             say(Say(title: f.title ?? word, text: f.text, button: button, session: f.session), for: 7)
         } else { say(Say(text: word), for: 2.4) }
         chatting = true
+    }
+    /// Counts every click, also the quick ones that do nothing else. True while Pip is dizzy.
+    @discardableResult func twirl() -> Bool {
+        if dizzy { return true }
+        guard spin.click(at: Date()), store.mood != .nap else { return false }
+        dizzy = true
+        paint()
+        say(Say(title: "Whoa…", text: "Everything is spinning!"), for: 4)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.dizzy = false; self?.paint() }
+        return true
     }
     func moved(to o: CGPoint) { body?.setFrameOrigin(o); place() }
     func dropped() {
@@ -242,7 +266,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
+        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
         guard new != look else { return }
         look = new; worn = blob.hat != .none && blob.hat != .flower
         // One loop per mood. Most go up and come back the same way, so half of it is enough.
@@ -259,7 +283,11 @@ final class PetView: NSView {
 
         let play = CAKeyframeAnimation(keyPath: "contents")
         play.calculationMode = .discrete; play.repeatCount = .infinity
-        if blob.mood == .nap {
+        if blob.dizzy {
+            // Once around, always the same way.
+            pictures = (0..<18).compactMap { paint(Double($0) / 18 * Blob.spin, blink: false) }
+            play.values = pictures; play.duration = Blob.spin
+        } else if blob.mood == .nap {
             // Breath and the drifting z have their own rhythm. 2.6 seconds keeps the z smooth, the breath nearly so.
             pictures = (0..<21).compactMap { paint(Double($0) / 21 * 2.6) }
             play.values = pictures; play.duration = 2.6
@@ -326,6 +354,7 @@ final class PetView: NSView {
         if dragging { pet?.dropped() }
         else if grab != nil {
             // The first click of a double click has already made Pip react.
+            if event.clickCount > 1 { pet?.twirl() }
             if event.clickCount == 2 { pet?.openWindow() }
             else if event.clickCount < 2 { let p = convert(event.locationInWindow, from: nil); pet?.boop(Touch.spot(p, hat: worn)) }
         }

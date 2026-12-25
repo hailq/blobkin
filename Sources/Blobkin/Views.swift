@@ -89,16 +89,21 @@ struct Header: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var booped: Date?
     @State private var boops = 0
+    @State private var spin = Spin()
+    @State private var dizzy = false
 
     private var words: (String, String) {
         guard let s = store.snapshot else { return ("Waking up…", "Reading the last three weeks.") }
+        if dizzy { return ("Whoa…", "Everything is spinning!") }
         if booped != nil { return (LivePip.giggle(boops), "That tickles.") }
         if store.mood != .wave {
             if store.focus.timer != nil { return ("Shh, focusing", store.focus.leftWords + ". Only questions get through.") }
             if let t = store.focus.finished { return (Focus.doneTitle, Focus.done(t)) }
         }
         switch store.mood {
-        case .happy: return s.limits.isEmpty && s.active.isEmpty ? ("Hello!", "Start Claude Code or Codex and I’ll watch.") : ("All calm!", "A good time for something big.")
+        case .happy:
+            if let day = Together.special { return (day.title, day.text) }
+            return s.limits.isEmpty && s.active.isEmpty ? ("Hello!", "Start Claude Code or Codex and I’ll watch.") : ("All calm!", "A good time for something big.")
         case .focus: return ("Shh, we’re working", "Nothing needs you right now.")
         case .wave: return ("Over here!", store.waiting == 1 ? "Someone has a question for you." : "\(store.waiting) sessions need you.")
         case .cheer: return ("We did it!", "Finished and ready to look at.")
@@ -116,11 +121,16 @@ struct Header: View {
                 Canvas { g, s in Scene(night: sky.night, weather: sky.now, time: alive ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, s) }
             }
             HStack(spacing: 0) {
-                LivePip(store: store, sky: sky, booped: booped, moving: !still, headroom: 16)
+                LivePip(store: store, sky: sky, booped: booped, dizzy: dizzy, moving: !still, headroom: 16)
                 .frame(width: 142, height: 152)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     let t = Date()
+                    if dizzy { return }
+                    if spin.click(at: t), store.mood != .nap {
+                        dizzy = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { dizzy = false }
+                    }
                     booped = t; boops += 1
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if booped == t { booped = nil } }
                 }

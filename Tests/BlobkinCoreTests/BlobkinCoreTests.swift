@@ -374,4 +374,28 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(f.map(\.title), ["b", "Focusing", "a"])
         XCTAssertEqual(f[1].text, "18 min left")
     }
+
+    func testSpecialDays() {
+        let utc = TimeZone(identifier: "UTC")!
+        func d(_ s: String) -> Date { ISO8601DateFormatter().date(from: s + "T12:00:00Z")! }
+        func on(_ s: String, _ born: String? = nil) -> SpecialDay? { SpecialDay.on(d(s), born: born.map(d), zone: utc) }
+        XCTAssertEqual(["2026-12-23", "2026-12-24", "2026-12-26", "2026-12-27", "2026-12-31", "2027-01-01", "2027-02-14", "2026-10-31"].map { on($0) },
+                       [nil, .christmas, .christmas, nil, .newYearsEve, .newYear, .valentine, .halloween])
+        XCTAssertEqual(["2025-01-28", "2025-01-29", "2025-01-31", "2025-02-01", "2026-02-17", "2027-02-06"].map { on($0) }, [nil, .lunarNewYear, .lunarNewYear, nil, .lunarNewYear, .lunarNewYear])
+        XCTAssertEqual(on("2027-12-25", "2026-12-25"), .birthday(years: 1)) // before Christmas
+        XCTAssertEqual(on("2026-06-10", "2026-06-10"), nil)
+        XCTAssertEqual(on("2025-02-28", "2024-02-29"), .birthday(years: 1))
+        XCTAssertEqual(on("2028-02-29", "2024-02-29"), .birthday(years: 4))
+        XCTAssertEqual(on("2026-04-10", "2026-01-01"), .hundredDays)
+        // The day changes at midnight where the Mac is.
+        let late = ISO8601DateFormatter().date(from: "2026-12-23T20:00:00Z")!
+        XCTAssertEqual(SpecialDay.on(late, born: nil, zone: TimeZone(identifier: "Asia/Ho_Chi_Minh")!), .christmas)
+    }
+    func testDizzy() {
+        let t = Date(timeIntervalSince1970: 1_700_000_000)
+        func run(_ gaps: [Double]) -> [Int] { var s = Spin(), at = t, out: [Int] = []; for (i, g) in gaps.enumerated() { at += g; if s.click(at: at) { out.append(i + 1) } }; return out }
+        XCTAssertEqual(run(Array(repeating: 0.3, count: 16)), [8, 16])
+        XCTAssertEqual(run(Array(repeating: 1.5, count: 30)), [])
+        XCTAssertEqual(run([0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 2, 0.3, 0.3]), [])
+    }
 }

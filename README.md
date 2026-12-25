@@ -24,6 +24,7 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
   - Click it, and it tells the most useful thing right now: a question, something finished, few cookies left, who is busy, or the weather. Keep clicking for the rest.
   - Double-click it to open the window next to it.
   - Head, tummy, face and hat each get their own reaction, and the blob, the cat and the robot react in their own way.
+- Surprises: Pip dresses up for New Year, Lunar New Year, Valentine’s Day, Halloween, Christmas, 100 days together and its birthday (the day you met). A switch in Outfits turns that off. And too many quick clicks make it dizzy.
 - Focus timer: right-click the menu bar icon or the desktop pet and choose 15, 25 or 50 minutes. Pip puts on its glasses, the menu bar counts down, and only questions get through. At the end Pip cheers.
 - Updates: if you allow it, Blobkin looks for a new version once a day and tells you when there is one. It installs only after your click.
 - It can send a notification when a session needs you.
@@ -59,6 +60,7 @@ The website is one page, `docs/index.html`, made for GitHub Pages. It has no bui
     swift run Blobkin --demo cheer --weather snow --air 160 --days 30 -hat wizard -friend cat -pet YES   # weather: sun, cloud, fog, rain, storm, snow, also rain-night; plus --feels 36 --humidity 90 --cover 60 --wind 45 --strength 1
     swift run Blobkin --demo wave -pet YES --watch-pet   # does the desktop pet move and answer a click?
     swift run Blobkin --demo hungry -pet YES --focus 0.1   # a focus timer with 6 seconds left
+    swift run Blobkin --demo happy -pet YES --date 2026-10-31   # pretend it is Halloween; --days 366 is the first birthday
     swift run Blobkin --demo wave -pet YES --selfie pet.png --boop 75,105/75,25/75,55,2   # click the pet's head and tummy, double-click its face, and print what it says
     swift run Blobkin --dump          # what Blobkin sees, as JSON
 

@@ -19,6 +19,7 @@ enum Touch {
     }
 
     @MainActor static func word(_ f: Friend, _ s: Spot, _ n: Int) -> String {
+        if s == .hat, let day = Together.special { return day.title }
         let words: [String] = switch (s, f) {
         case (.hat, _): ["Good day to you!", "Careful, my hat!", "Do you like it?"]
         case (.head, .blob): ["Mmm, pats!", "That’s nice.", "More, please!"]
