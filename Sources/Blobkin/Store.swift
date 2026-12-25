@@ -6,7 +6,7 @@ import UserNotifications
 
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
-    static let focus = "focus", askedNotify = "askedNotify", askedHelper = "askedHelper"
+    static let focus = "focus", askedNotify = "askedNotify", askedHelper = "askedHelper", askedUpdates = "askedUpdates"
     static let friend = "friend", hat = "hat", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY"
     /// The step of the first run, past the last one when it is over.
     static let welcome = "welcome"
@@ -25,7 +25,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     @Published var notificationsBlocked = false
     var onChange: () -> Void = {}
 
-    let sky: Sky, focus: Focus
+    let sky: Sky, focus: Focus, updates: Updates
     private let demo: Snapshot?
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
@@ -48,8 +48,11 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
                            cover: number("--cover"), wind: number("--wind") ?? 8, strength: number("--strength") ?? 0.6, air: number("--air").map { Air(aqi: Int($0), at: Date()) })
         })
         focus = Focus(keep: demo == nil)
+        updates = Updates(demo: demo != nil, fixed: option("--update"))
         super.init()
         snapshot = demo
+        updates.onChange = { [weak self] in self?.objectWillChange.send(); self?.onChange() }
+        updates.onWindow = { [weak self] in self?.onShow() }
         focus.onChange = { [weak self] in self?.objectWillChange.send(); self?.onChange() }
     }
 

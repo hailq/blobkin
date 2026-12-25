@@ -160,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.addItem(withTitle: "Open Blobkin", action: #selector(openFromMenu), keyEquivalent: "").target = self
         store.focus.addItems(to: m)
         m.addItem(.separator())
+        store.updates.addItem(to: m)
         m.addItem(withTitle: "Quit Blobkin", action: #selector(NSApplication.terminate), keyEquivalent: "")
         return m
     }

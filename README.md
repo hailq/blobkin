@@ -25,10 +25,16 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
   - Double-click it to open the window next to it.
   - Head, tummy, face and hat each get their own reaction, and the blob, the cat and the robot react in their own way.
 - Focus timer: right-click the menu bar icon or the desktop pet and choose 15, 25 or 50 minutes. Pip puts on its glasses, the menu bar counts down, and only questions get through. At the end Pip cheers.
+- Updates: if you allow it, Blobkin looks for a new version once a day and tells you when there is one. It installs only after your click.
 - It can send a notification when a session needs you.
 - The first time, Pip says hello: a name and a color, then the Claude helper, notifications and opening at login. Nothing is on until you click it.
 
-Blobkin works with files on this Mac. It has no account and no server. It goes online only for the weather and air quality, and only after you pick a city: [Open-Meteo](https://open-meteo.com) gets the name you type and then the city's position, rounded to about 1 km. Its air quality data comes from the Copernicus Atmosphere Monitoring Service (CAMS). Nothing about your sessions ever leaves the Mac.
+Blobkin works with files on this Mac. It has no account and no server. It goes online for two things, and only after you say so.
+
+- **Weather and air quality**, once you pick a city: [Open-Meteo](https://open-meteo.com) gets the name you type and then the city's position, rounded to about 1 km. Its air quality data comes from the Copernicus Atmosphere Monitoring Service (CAMS).
+- **Updates**, once you switch them on or choose "Check for Updates…": Blobkin reads a small list on its website, which GitHub hosts, and downloads a new version from GitHub. The request names Blobkin and its version, and nothing about you.
+
+Nothing about your sessions ever leaves the Mac.
 
 ## The Claude helper
 
@@ -56,7 +62,20 @@ The website is one page, `docs/index.html`, made for GitHub Pages. It has no bui
     swift run Blobkin --demo wave -pet YES --selfie pet.png --boop 75,105/75,25/75,55,2   # click the pet's head and tummy, double-click its face, and print what it says
     swift run Blobkin --dump          # what Blobkin sees, as JSON
 
+## Updates
+
+[Sparkle](https://sparkle-project.org) looks for new versions and installs them. It accepts only an update list and a download signed with the "blobkin" key, which lives in the keychain of the Mac that makes the releases. The public half is in `scripts/build-app.sh`.
+
+Keep a backup of that key in a safe place, never in this repository. This writes it to a file, to move into a password manager and then delete:
+
+    .build/artifacts/sparkle/Sparkle/bin/generate_keys --account blobkin -x blobkin-update-key
+
 ## Release for other people
+
+1. Write what is new in `notes/<version>.md`. People see it before they update. Commit it.
+2. Run the script below. It also writes the signed list, `docs/appcast.xml`.
+3. Publish the installer as a GitHub release named `v<version>`.
+4. Commit and push `docs/appcast.xml`. From then on installed copies find the new version.
 
     scripts/release.sh 0.6 --no-send   # build and sign build/Blobkin-0.6.dmg, to try it
     scripts/release.sh 0.6             # the same, then have Apple check it (notarization)

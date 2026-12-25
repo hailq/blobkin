@@ -95,6 +95,7 @@ struct Welcome: View {
             Switch("Notifications", store.notificationsBlocked ? "Turned off in \(macSettings), Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
             Switch("Open at login", "I’m there when your Mac starts", loginSwitch($login))
+            if store.updates.possible { Switch("Updates", "I look for a new version once a day", Binding(get: { store.updates.on }, set: { store.updates.on = $0 })) }
             Switch("Desktop pet", "I can also sit on your desktop", $pet)
             CityPicker(sky: store.sky)
         }
@@ -112,7 +113,7 @@ struct Welcome: View {
                     Wide("Add the helper", hot: true) { store.setHelper(true); if store.helperOn == true { askedHelper = true } }
                 }
             } else { Wide("Next", hot: true) { step = 3 } }
-        default: Wide("Let’s go", hot: true) { askedNotify = true; step = Self.steps + 1 }
+        default: Wide("Let’s go", hot: true) { askedNotify = true; UserDefaults.standard.set(true, forKey: Key.askedUpdates); step = Self.steps + 1 }
         }
     }
 

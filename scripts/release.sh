@@ -10,6 +10,8 @@ version="${1:-}"; send="${2:-}"
 [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "Usage: scripts/release.sh <version> [--no-send]"; exit 1; }
 [ -z "$send" ] || [ "$send" = --no-send ] || { echo "Unknown option: $send"; exit 1; }
 
+[ -f "notes/$version.md" ] || { echo "Write what is new in notes/$version.md first."; exit 1; }
+
 # The certificate decides whose name people see, so never guess between two.
 if [ -z "${BLOBKIN_SIGN:-}" ]; then
   found="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | sort -u)"
@@ -42,4 +44,6 @@ if ! grep -q "status: Accepted" "$work/answer"; then
 fi
 xcrun stapler staple "$dmg"
 spctl --assess --type open --context context:primary-signature --verbose "$dmg"
+scripts/appcast.sh "$version" "$dmg" "https://github.com/hailq/blobkin/releases/download/v$version" docs/appcast.xml
 echo "Ready: $dmg"
+echo "Publish the download first. Then commit and push docs/appcast.xml: from that moment installed copies find $version."

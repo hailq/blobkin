@@ -142,6 +142,7 @@ final class Pet: NSObject {
         if !UserDefaults.standard.bool(forKey: Key.quiet), store.mood == .cheer, let d = store.visible.first(where: { $0.state == .finished }) {
             return Say(title: d.name, text: "is finished!", button: "Got it", session: d)
         }
+        if !UserDefaults.standard.bool(forKey: Key.quiet), let v = store.updates.ready, !store.updates.told { return Say(title: "I can learn new tricks!", text: "Blobkin \(v) is here.", button: "What’s new?") }
         return nil
     }
 
@@ -152,7 +153,7 @@ final class Pet: NSObject {
             let view = NSHostingView(rootView: Bubble(say: w) { [weak self] in
                 guard let self else { return }
                 self.quiet()
-                guard let s = w.session else { if w.button == "Got it" { store.focus.putAway() } else { self.openWindow() }; return }
+                guard let s = w.session else { if w.button == "Got it" { store.focus.putAway() } else if w.button == "What’s new?" { store.updates.check() } else { self.openWindow() }; return }
                 if w.button == "Show me" { store.show(s) } else { store.dismiss(s) }
             })
             let p = bubble ?? Self.panel(.zero)

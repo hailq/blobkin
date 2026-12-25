@@ -163,6 +163,7 @@ struct Home: View {
     @AppStorage(Key.notify) private var notify = false
     @AppStorage(Key.askedNotify) private var asked = false
     @AppStorage(Key.askedHelper) private var askedHelper = false
+    @AppStorage(Key.askedUpdates) private var askedUpdates = false
 
     var body: some View {
         ScrollView {
@@ -201,6 +202,27 @@ struct Home: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
+                    } else if store.updates.possible, !askedUpdates, !store.updates.on {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("May I look for a new version of myself once a day?").font(.pip(13, .semibold)).fixedSize(horizontal: false, vertical: true)
+                            Text("I’d ask GitHub, and tell it nothing about you. You always decide when to update.").font(.pip(12)).fixedSize(horizontal: false, vertical: true)
+                            HStack {
+                                Pill("Yes, please", hot: true) { askedUpdates = true; store.updates.on = true }
+                                Pill("No, thanks") { askedUpdates = true }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    if let v = store.updates.ready {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Blobkin \(v) is here").font(.pip(14, .semibold))
+                                Text("I can learn new tricks!").font(.pip(12))
+                            }
+                            Spacer()
+                            Pill("What’s new?") { store.updates.check() }
+                        }
+                        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 7).background(Look.mint, in: RoundedRectangle(cornerRadius: 16))
                     }
                     let asking = store.visible.filter { $0.state == .needs }, others = store.visible.filter { $0.state != .needs }
                     ForEach(asking) { Row(store: store, session: $0) }
@@ -403,9 +425,18 @@ struct Settings: View {
     @AppStorage(Key.notify) private var notify = false
     @State private var login = LoginItem.on
 
+    private var online: LocalizedStringKey {
+        switch (sky.city != nil, store.updates.on) {
+        case (false, false): "Blobkin never goes online."
+        case (true, false): "Only weather and air are online, by [Open-Meteo](https://open-meteo.com)."
+        case (false, true): "Only the update check goes online, to GitHub."
+        case (true, true): "Online only for updates, from GitHub, and weather, by [Open-Meteo](https://open-meteo.com)."
+        }
+    }
+
     var body: some View {
         ScrollView {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 6) {
             Switch("Refill times", "When each limit fills up again", $exact)
             Switch("Notifications", store.notificationsBlocked ? "Turned off in \(macSettings), Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
@@ -414,13 +445,14 @@ struct Settings: View {
             CityPicker(sky: sky)
             Switch("Quiet mode", "No movement and no sounds", $quiet)
             Switch("Open at login", "Blobkin is there when your Mac starts", loginSwitch($login))
+            if store.updates.possible { Switch("Updates", "Look for a new version once a day", Binding(get: { store.updates.on }, set: { store.updates.on = $0; UserDefaults.standard.set(true, forKey: Key.askedUpdates) })) }
             HStack {
-                Text(sky.city == nil ? "Blobkin never goes online." : "Only weather and air are online, by [Open-Meteo](https://open-meteo.com).").tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
+                Text(online).tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
                 Spacer()
                 Pill("Quit Blobkin") { NSApp.terminate(nil) }
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14).padding(.vertical, 9)
         } // scrolls only when a message needs more room
         .calmScroll()
     }
