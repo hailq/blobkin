@@ -24,6 +24,7 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
   - Click it, and it tells the most useful thing right now: a question, something finished, few cookies left, who is busy, or the weather. Keep clicking for the rest.
   - Double-click it to open the window next to it.
   - Head, tummy, face and hat each get their own reaction, and the blob, the cat and the robot react in their own way.
+- Feed Pip: right-click the desktop pet, choose "Give a Cookie" and drag the cookie to its mouth, or just click it. After three it is full for a while. These cookies are only for fun and never change your limits.
 - Surprises: Pip dresses up for New Year, Lunar New Year, Valentine’s Day, Halloween, Christmas, 100 days together and its birthday (the day you met). A switch in Outfits turns that off. And too many quick clicks make it dizzy.
 - Focus timer: right-click the menu bar icon or the desktop pet and choose 15, 25 or 50 minutes. Pip puts on its glasses, the menu bar counts down, and only questions get through. At the end Pip cheers.
 - Updates: if you allow it, Blobkin looks for a new version once a day and tells you when there is one. It installs only after your click.

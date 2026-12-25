@@ -116,10 +116,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 wait += 2.5
             }
+            // Gives cookies and drags them for real, like give/near/drop/give/miss/give/click.
+            for (n, step) in (option("--cookie") ?? "").split(separator: "/").enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
+                    guard let b = pet.body else { print("no pet"); return }
+                    @MainActor func hand(_ t: NSEvent.EventType, _ screen: CGPoint? = nil) {
+                        guard let w = pet.treat?.panel else { print("no cookie"); return }
+                        let at = screen.map { w.convertPoint(fromScreen: $0) } ?? CGPoint(x: 24, y: 24)
+                        NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: n, clickCount: 1, pressure: 1).map(w.sendEvent)
+                    }
+                    let lips = CGPoint(x: b.frame.minX + 80, y: b.frame.minY + 50)
+                    switch step {
+                    case "give": pet.cookie()
+                    case "near": hand(.leftMouseDown); hand(.leftMouseDragged, lips)
+                    case "miss": hand(.leftMouseDown); hand(.leftMouseDragged, CGPoint(x: lips.x + 300, y: lips.y)); hand(.leftMouseUp)
+                    case "drop": hand(.leftMouseUp)
+                    case "click": hand(.leftMouseDown); hand(.leftMouseUp)
+                    default: break // only waits
+                    }
+                    for i in 0..<4 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1 + Double(i) * 0.5) { [self] in
+                        if i == 3 { print("\(step): cookie \(pet.treat != nil), says \(pet.saying ?? "nothing")") }
+                        if let p = pet.live { try? NSBitmapImageRep(cgImage: p).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: "-cookie\(n)\(i).png"))) }
+                    } }
+                }
+                wait += 1.8
+            }
             click("--then")
             DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.5) { [self] in
                 if let i = pet.portrait { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: "-pet.png"))) }
-                for (window, name) in [(panel, ""), (pet.bubble, "-bubble")] as [(NSPanel?, String)] {
+                for (window, name) in [(panel, ""), (pet.bubble, "-bubble"), (pet.treat?.panel, "-treat")] as [(NSPanel?, String)] {
                     guard let v = window?.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
                     v.cacheDisplay(in: v.bounds, to: r)
                     try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: name + ".png")))

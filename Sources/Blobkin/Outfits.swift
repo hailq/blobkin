@@ -77,7 +77,7 @@ enum Gear {
     private static func shades(_ w: Weather, _ mood: Mood) -> Bool { w.day && mood == .happy && w.kind == .sun && Scenery(w).gray < 0.4 }
     /// Changes when the clothes do, so the desktop pet knows when to draw again.
     static func worn(_ w: Weather?, _ mood: Mood) -> String { w.map { "\($0.chilly) \($0.wet) \(shades($0, mood)) \($0.air?.mask == true)" } ?? "" }
-    static func draw(_ w: Weather, friend: Friend, mood: Mood, _ g: Pen) {
+    static func draw(_ w: Weather, friend: Friend, mood: Mood, _ g: Pen, eating: Bool = false) {
         func fill(_ d: String, _ c: UInt32) { g.fill(Path(svg: d), with: .color(Color(c))) }
         if w.chilly {
             fill("M126 160L132 190H152L144 156Z", 0xc94e70)
@@ -95,7 +95,7 @@ enum Gear {
             fill("M92 94H108V100H92Z", 0x3a1c38)
             g.stroke(Path(svg: "M63 95L73 92M113 95L123 92"), with: .color(.white), style: StrokeStyle(lineWidth: 4, lineCap: .round))
         }
-        if w.air?.mask == true {
+        if w.air?.mask == true, !eating {
             for d in ["M31 108Q46 110 62 116", "M169 108Q154 110 138 116", "M36 146Q48 146 64 138", "M164 146Q152 146 136 138"] {
                 g.stroke(Path(svg: d), with: .color(Color(0xdcecf7)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
             }

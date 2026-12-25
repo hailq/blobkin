@@ -398,4 +398,11 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(run(Array(repeating: 1.5, count: 30)), [])
         XCTAssertEqual(run([0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 2, 0.3, 0.3]), [])
     }
+
+    func testTummy() {
+        let t = Date(timeIntervalSince1970: 1_700_000_000)
+        var tummy = Tummy()
+        XCTAssertEqual([0, 10, 20, 30, 599, 600, 601, 610].map { tummy.offer(at: t + $0) }, [.yum(1), .yum(2), .yum(3), .full, .full, .yum(4), .full, .yum(5)])
+        XCTAssertEqual(tummy.offer(at: t - 5000), .yum(6)) // the clock was set back
+    }
 }

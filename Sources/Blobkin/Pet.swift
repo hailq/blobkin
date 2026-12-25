@@ -48,6 +48,8 @@ final class Pet: NSObject {
     /// Which fact comes next while someone keeps clicking.
     private var turn = 0, boops = 0, chatting = false
     private var spin = Spin(), dizzy = false
+    private var tummy = Tummy(), mouth: Blob.Mouth?
+    private(set) var treat: Treat?
 
     init(store: Store, open: @escaping (CGRect) -> Void) {
         self.store = store; self.open = open
@@ -76,7 +78,7 @@ final class Pet: NSObject {
 
     func update() {
         guard UserDefaults.standard.bool(forKey: Key.pet) else {
-            if body != nil { bubble?.orderOut(nil); body?.orderOut(nil); body?.contentView = nil; view = nil; bubble = nil; body = nil; said = nil }
+            if body != nil { putAway(); bubble?.orderOut(nil); body?.orderOut(nil); body?.contentView = nil; view = nil; bubble = nil; body = nil; said = nil }
             return
         }
         if body == nil { show() }
@@ -125,7 +127,7 @@ final class Pet: NSObject {
 
     private func paint() {
         let u = UserDefaults.standard
-        let blob = Blob(friend: .chosen, mood: dizzy ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: store.sky.now, dizzy: dizzy)
+        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: store.sky.now, dizzy: dizzy, mouth: mouth)
         view?.show(blob, moving: lively && seen && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
     }
 
@@ -217,7 +219,7 @@ final class Pet: NSObject {
     }
     /// Counts every click, also the quick ones that do nothing else. True while Pip is dizzy.
     @discardableResult func twirl() -> Bool {
-        if dizzy { return true }
+        if dizzy || mouth == .munch { return true }
         guard spin.click(at: Date()), store.mood != .nap else { return false }
         dizzy = true
         paint()
@@ -229,15 +231,61 @@ final class Pet: NSObject {
     func dropped() {
         guard let b = body else { return }
         b.setFrameOrigin(Self.onScreen(b.frame.origin)); place()
+        if let t = treat, near(t.middle) { eat() } // Pip can come to the cookie, too
         UserDefaults.standard.set(b.frame.minX, forKey: Key.petX); UserDefaults.standard.set(b.frame.minY, forKey: Key.petY)
     }
     var menu: NSMenu {
         let m = NSMenu()
         m.addItem(withTitle: "Open Blobkin", action: #selector(openWindow), keyEquivalent: "").target = self
         store.focus.addItems(to: m)
+        m.addItem(withTitle: treat == nil ? "Give a Cookie" : "Put the Cookie Away", action: #selector(cookie), keyEquivalent: "").target = self
         m.addItem(withTitle: "Hide from the Desktop", action: #selector(hide), keyEquivalent: "").target = self
         return m
     }
+    // MARK: Cookies
+
+    private var lips: CGPoint { CGPoint(x: (body?.frame.minX ?? 0) + 72, y: (body?.frame.minY ?? 0) + 44) }
+    private func near(_ p: CGPoint) -> Bool { hypot(p.x - lips.x, p.y - lips.y) < 62 }
+
+    /// Puts a cookie next to Pip, on the side with more room, or takes it away again.
+    @objc func cookie() {
+        guard treat == nil else { putAway(); return }
+        guard let f = body?.frame, mouth != .munch else { return }
+        let area = body?.screen?.visibleFrame ?? f.insetBy(dx: -300, dy: -300)
+        let t = Treat(at: CGPoint(x: f.minX - area.minX > area.maxX - f.maxX ? f.minX - 26 : f.maxX + 26, y: f.minY + 30), panel: Self.panel(Treat.size))
+        t.onDrag = { [weak self] p in
+            guard let self else { return }
+            let want: Blob.Mouth? = hypot(p.x - lips.x, p.y - lips.y) < 110 && !dizzy ? .open : nil
+            if want != mouth { mouth = want; paint() }
+        }
+        t.onDrop = { [weak self] p in guard let self else { return }; if near(p), !dizzy { eat() } else if mouth != nil { mouth = nil; paint() } }
+        t.onClick = { [weak self, weak t] in guard let self, let t, !dizzy else { return }; mouth = .open; paint(); t.fly(to: lips) { [weak self] in self?.eat() } }
+        treat = t
+        // Nobody wants an old cookie lying around.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self, weak t] in if let t, self?.treat === t { self?.putAway() } }
+    }
+    private func putAway() { treat?.close(); treat = nil; if mouth == .open { mouth = nil; paint() } }
+
+    private func eat() {
+        guard treat != nil, mouth != .munch else { return }
+        putAway()
+        let asleep = store.mood == .nap, low = store.mood == .hungry
+        guard case .yum(let n) = tummy.offer(at: Date()) else {
+            if lively { view?.play(Touch.Move(seconds: 0.8, poses: [.init(), .init(turn: 4), .init(turn: -4), .init(turn: 3), .init()])) }
+            say(Say(title: "I’m so full!", text: "I’ll save it for later."), for: 3.5)
+            return
+        }
+        mouth = .munch
+        paint()
+        say(Say(text: "Nom nom nom…"), for: Blob.meal + 0.2)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Blob.meal) { [weak self] in
+            guard let self else { return }
+            mouth = nil; paint()
+            // Honest when it matters: this cookie fills nobody's jar.
+            say(Say(text: asleep ? "Yum. Back to sleep… zzz" : low ? "Yum! It doesn’t refill the jar, though." : ["Yum, thank you!", "Crunchy!", "You’re the best!"][(n - 1) % 3]), for: 3)
+        }
+    }
+
     /// Next to Pip and its bubble, so neither is covered.
     @objc func openWindow() {
         quiet()
@@ -266,7 +314,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
+        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.mouth.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
         guard new != look else { return }
         look = new; worn = blob.hat != .none && blob.hat != .flower
         // One loop per mood. Most go up and come back the same way, so half of it is enough.
@@ -287,6 +335,9 @@ final class PetView: NSView {
             // Once around, always the same way.
             pictures = (0..<18).compactMap { paint(Double($0) / 18 * Blob.spin, blink: false) }
             play.values = pictures; play.duration = Blob.spin
+        } else if blob.mouth == .munch {
+            pictures = (0..<32).compactMap { paint(Double($0) / 32 * Blob.meal, blink: false) }
+            play.values = pictures; play.duration = Blob.meal
         } else if blob.mood == .nap {
             // Breath and the drifting z have their own rhythm. 2.6 seconds keeps the z smooth, the breath nearly so.
             pictures = (0..<21).compactMap { paint(Double($0) / 21 * 2.6) }

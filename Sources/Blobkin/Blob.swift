@@ -70,6 +70,10 @@ struct Blob {
     /// Too many clicks: spirals for eyes and stars around the head. One round takes `spin` seconds.
     var dizzy = false
     static let spin = 1.2
+    /// A cookie comes near, or is being eaten. Eating takes `meal` seconds.
+    enum Mouth { case open, munch }
+    var mouth: Mouth? = nil
+    static let meal = 2.1
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
 
@@ -119,7 +123,7 @@ struct Blob {
             let q = "M\(x1) \(y1)Q\((x1 + x2) / 2 + (x2 > 100 ? 8 : -8)) \((y1 + y2) / 2 + 8) \(x2) \(y2)"
             line(c, q, x1 < 100 ? coat.body : coat.shade, 17)
         }
-        if [.happy, .hungry].contains(mood) { arm(a, 38, 130, 18, 152); arm(a, 162, 130, 182, 152) }
+        if [.happy, .hungry].contains(mood), mouth != .munch { arm(a, 38, 130, 18, 152); arm(a, 162, 130, 182, 152) }
 
         if friend == .cat {
             var tail = a
@@ -166,6 +170,21 @@ struct Blob {
                 a.stroke(p, with: .color(face), style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
             }
             line(a, "M84 128q5-8 10 0q5 8 10 0q5-8 11 0", face, 5.5)
+        } else if mouth == .open {
+            open(98, 11); oval(a, 100, 126, 15, 14, face); oval(a, 100, 134, 9, 5, Color(0xff7a9c))
+        } else if mouth == .munch {
+            // Eight chews, a bite gone after every second one, and crumbs all the way.
+            let t = min(1, (time ?? 0.7) / Self.meal), chew = abs(sin(t * 8 * .pi)), left = 1 - (t * 4).rounded(.down) / 4
+            arcs(-15); oval(a, 100, 121, 8 + 3 * chew, 3 + 5 * (1 - chew), face)
+            for x: CGFloat in [58, 142] { oval(a, x, 122, 12 + 2 * chew, 9 + 2 * chew, robot ? face.opacity(0.25) : Color(0xff7a9c).opacity(0.55)) }
+            if left > 0.1 { Cookie.draw(a, CGRect(x: 80, y: 122, width: 42, height: 42), part: left) }
+            if !tiny, time != nil {
+                for i in 0..<6 {
+                    let p = (t * 4 + Double(i) * 0.37).truncatingRemainder(dividingBy: 1), side: CGFloat = i % 2 == 0 ? -1 : 1
+                    if t < 0.95 { oval(a, 100 + side * (12 + 26 * p + CGFloat(i) * 2), 130 - 16 * p + 60 * p * p, 2.6, 2.6, Color(0xd98f4e).opacity(1 - p * 0.6)) }
+                }
+            }
+            if left > 0.1 { line(a, "M38 128Q50 146 78 148", coat.shade, 21); arm(a, 38, 128, 78, 148); arm(a, 162, 128, 124, 148) }
         } else { switch mood {
         case .happy: open(102, 9); line(a, "M88 119q12 12 24 0", face, 5.5 * bold)
         case .focus:
@@ -183,7 +202,7 @@ struct Blob {
             a.fill(Path(svg: "M150 58q14 18 0 22q-14-4 0-22Z"), with: .color(Color(0x6fb6f2)))
         case .nap: arcs(10); line(a, "M95 124q5 5 10 0", face, 5.5 * bold)
         } }
-        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy ? .cheer : mood, a) } } // no sunglasses over the spirals
+        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil ? .cheer : mood, a, eating: mouth != nil) } } // no sunglasses over the spirals
         if dizzy, !tiny {
             for i in 0..<4 {
                 let w = round + Double(i) * .pi / 2

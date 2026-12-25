@@ -333,7 +333,7 @@ struct Jar: View {
                 }
                 Canvas { g, s in
                     let w = min(s.height, s.width / 10 - 4), step = (s.width - w) / 9
-                    for i in 0..<10 { Cookie.draw(g, CGRect(x: CGFloat(i) * step, y: (s.height - w) / 2, width: w, height: w), part: left / 10 - Double(i)) }
+                    for i in 0..<10 { Cookie.draw(Pen(g), CGRect(x: CGFloat(i) * step, y: (s.height - w) / 2, width: w, height: w), part: left / 10 - Double(i)) }
                 }
                 .frame(height: 24)
                 ForEach(limits.filter { $0 != jar }, id: \.label) { l in
@@ -363,22 +363,25 @@ struct Jar: View {
 
 enum Cookie {
     /// `part`: 1 or more is a whole cookie, between 0 and 1 a bitten one, 0 or less an empty spot.
-    static func draw(_ context: GraphicsContext, _ r: CGRect, part: Double) {
+    static func draw(_ context: Pen, _ r: CGRect, part: Double) {
         var g = context
         g.translateBy(x: r.minX, y: r.minY); g.scaleBy(x: r.width / 24, y: r.height / 24)
         func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
         if part < 0.1 { g.stroke(dot(12, 12, 9.5), with: .color(Look.line), style: StrokeStyle(lineWidth: 1.6, dash: [3, 3])); return }
-        g.drawLayer { c in
-            c.fill(dot(12, 12, 11), with: .color(Color(0xd98f4e)))
-            c.fill(Path(svg: "M17 3Q24 8 22 15Q18 23 8 22.300Q18 14 17 3Z"), with: .color(Color(0xb96f33)))
-            for (x, y, r) in [(8, 8, 2), (13, 13, 2.1), (7, 15, 1.6), (15.5, 7.5, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { c.fill(dot(x, y, r), with: .color(Color(0x5b2f24))) }
-            if part < 1 { 
-                // More bites as the cookie goes.
-                c.blendMode = .destinationOut
-                let bites: [(CGFloat, CGFloat, CGFloat)] = [(21, 5, 5), (22, 12, 4), (19, 20, 6), (15, 12, 6), (13, 3, 6)]
-                for (x, y, r) in bites.prefix(part > 0.7 ? 2 : part > 0.4 ? 3 : 5) { c.fill(dot(x, y, r), with: .color(.black)) }
+        if part < 1 {
+            // More bites as the cookie goes. The circle runs the other way than the frame, so it is a hole.
+            let bites: [(CGFloat, CGFloat, CGFloat)] = [(21, 5, 5), (22, 12, 4), (19, 20, 6), (15, 12, 6), (13, 3, 6)]
+            for (x, y, r) in bites.prefix(part > 0.7 ? 2 : part > 0.4 ? 3 : 5) {
+                var p = Path(CGRect(x: -2, y: -2, width: 28, height: 28))
+                p.move(to: CGPoint(x: x + r, y: y))
+                p.addArc(center: CGPoint(x: x, y: y), radius: r, startAngle: .zero, endAngle: .degrees(-360), clockwise: true)
+                p.closeSubpath()
+                g.clip(to: p)
             }
         }
+        g.fill(dot(12, 12, 11), with: .color(Color(0xd98f4e)))
+        g.fill(Path(svg: "M17 3Q24 8 22 15Q18 23 8 22.300Q18 14 17 3Z"), with: .color(Color(0xb96f33)))
+        for (x, y, r) in [(8, 8, 2), (13, 13, 2.1), (7, 15, 1.6), (15.5, 7.5, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { g.fill(dot(x, y, r), with: .color(Color(0x5b2f24))) }
     }
 }
 
