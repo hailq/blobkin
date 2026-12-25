@@ -1,0 +1,23 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Blobkin</title>
+        <sparkle:bundleIdentifier>io.github.hailq.blobkin</sparkle:bundleIdentifier>
+        <item>
+            <title>0.8</title>
+            <pubDate>Fri, 25 Dec 2026 15:25:20 +0700</pubDate>
+            <link>https://hailq.github.io/blobkin/</link>
+            <sparkle:version>19</sparkle:version>
+            <sparkle:shortVersionString>0.8</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- **Focus timer.** Right-click Pip in the menu bar or on the desktop and choose 15, 25 or 50 minutes. Only questions get through, and Pip cheers at the end.
+- **Updates.** Blobkin can look for new versions by itself. It asks first, and you decide when to update.
+]]></description>
+            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.8/Blobkin-0.8.dmg" length="3032725" type="application/octet-stream" sparkle:edSignature="tGf3iU6h+q4ZgPyiQomDkzvJlTeuULEOE0KbuEDXKd0Dex7oOL6uRW4B04zm9g1P7lS+nECJ7nvWRYGR/WVLBg=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: mzo+BEXrDX6w1GaMt6/ibP7zw7f0E8fdViFqwA//glSLCaXBuDodJVPH6xoBTH+eqZlNm5GdQmRUzzu3lhA8DA==
+length: 1512
+-->
