@@ -118,6 +118,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 wait += 2.5
             }
+            // Shakes a pointer over the pet and uses its menu, like shake/shake/click.
+            for step in (option("--shoo") ?? "").split(separator: "/") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
+                    guard let b = pet.body else { print("no pet"); return }
+                    let f = b.frame, mid = CGPoint(x: f.minX + 72, y: f.minY + 55), t = Date()
+                    switch step {
+                    case "shake": for i in 0..<24 { pet.aim(CGPoint(x: mid.x + 45 * sin(Double(i) * 0.9), y: mid.y), now: t + Double(i) * 0.03) }
+                    case "slow": for i in 0..<24 { pet.aim(CGPoint(x: mid.x + 45 * sin(Double(i) * 0.9), y: mid.y), now: t + Double(i) * 0.4) }
+                    case "beside": for i in 0..<24 { pet.aim(CGPoint(x: mid.x + 160 + 30 * sin(Double(i) * 0.9), y: mid.y), now: t + Double(i) * 0.03) }
+                    case "over": pet.moveOver()
+                    case "tuck": pet.tuck()
+                    case let d where d.hasPrefix("drag"):
+                        // Carried to an x from the left side of the test screen, in half a second, like drag1130.
+                        let to = CGFloat(Double(d.dropFirst(4)) ?? 0) - 9600
+                        for i in 0...25 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.02) { [self] in pet.moved(to: CGPoint(x: f.minX + (to - f.minX) * CGFloat(i) / 25, y: f.minY + 60)); if i == 25 { pet.dropped() } } }
+                    case "click": pet.boop()
+                    default: break
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { [self] in
+                        print("\(step): at \(Int(b.frame.minX) + 9600), \(Int(b.frame.minY) - 200), edge \(pet.edge?.rawValue ?? "none"), peeks \(pet.peeks), says \(pet.saying ?? "nothing")")
+                    }
+                }
+                if args.contains("--film") { for i in 0..<40 { DispatchQueue.main.asyncAfter(deadline: .now() + wait + Double(i) * 0.06) { [self] in
+                    guard let b = pet.body, let p = pet.live else { return }
+                    try? NSBitmapImageRep(cgImage: p).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: "-film-\(step)-\(String(format: "%02d", i))_\(Int(b.frame.minX) + 9600)_\(Int(b.frame.minY) - 200).png")))
+                } } }
+                wait += 3
+            }
             // Gives cookies and drags them for real, like give/near/drop/give/miss/give/click.
             for (n, step) in (option("--cookie") ?? "").split(separator: "/").enumerated() {
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in

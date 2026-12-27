@@ -405,4 +405,55 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual([0, 10, 20, 30, 599, 600, 601, 610].map { tummy.offer(at: t + $0) }, [.yum(1), .yum(2), .yum(3), .full, .full, .yum(4), .full, .yum(5)])
         XCTAssertEqual(tummy.offer(at: t - 5000), .yum(6)) // the clock was set back
     }
+
+    func testShake() {
+        let t = Date(timeIntervalSince1970: 1_700_000_000)
+        func run(_ xs: [CGFloat], every s: Double = 0.05, on: Bool = true) -> Bool { var k = Shake(); return xs.enumerated().contains { k.move($1, on: on, at: t + Double($0) * s) } }
+        let wiggle: [CGFloat] = [0, 40, 0, 40, 0, 40, 0]
+        XCTAssertTrue(run(wiggle))
+        XCTAssertFalse(run(wiggle, every: 0.5)) // slowly
+        XCTAssertFalse(run(wiggle, on: false)) // somewhere else
+        XCTAssertFalse(run([0, 8, 0, 8, 0, 8, 0, 8, 0])) // a trembling hand
+        XCTAssertFalse(run([0, 50, 100, 150, 100, 50, 0])) // there and back
+    }
+    func testCornerAndEdge() {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900), area = CGRect(x: 0, y: 70, width: 1440, height: 800)
+        let pip = CGRect(x: 1250, y: 90, width: 150, height: 171), at = CGPoint(x: 1320, y: 150)
+        // A window on the right half leaves the left side free, and the far corner wins.
+        XCTAssertEqual(Shoo.corner(pip, in: area, window: CGRect(x: 720, y: 70, width: 720, height: 800), pointer: at), CGPoint(x: 8, y: 691))
+        // Only the bottom left is free.
+        XCTAssertEqual(Shoo.corner(pip, in: area, window: CGRect(x: 0, y: 300, width: 1440, height: 570), pointer: at), CGPoint(x: 8, y: 78))
+        XCTAssertEqual(Shoo.corner(pip, in: area, window: area, pointer: at), CGPoint(x: 8, y: 691)) // full size: farthest
+        XCTAssertEqual(Shoo.corner(pip, in: area, window: nil, pointer: at), CGPoint(x: 8, y: 691))
+        XCTAssertEqual(Shoo.edge(pip, screen: screen, area: area, others: []), .right)
+        XCTAssertEqual(Shoo.edge(pip, screen: screen, area: area, others: [CGRect(x: 1440, y: 0, width: 1920, height: 1080)]), .left)
+        XCTAssertEqual(Shoo.edge(pip, screen: screen, area: CGRect(x: 0, y: 0, width: 1360, height: 870), others: []), .left) // Dock on the right
+        XCTAssertNil(Shoo.edge(pip, screen: screen, area: area, others: [CGRect(x: 1440, y: 0, width: 1920, height: 1080), CGRect(x: -1920, y: 0, width: 1920, height: 1080)]))
+    }
+
+    func testWalk() {
+        for (a, b) in [(CGPoint(x: 1300, y: 80), CGPoint(x: 8, y: 690)), (CGPoint(x: 0, y: 0), CGPoint(x: 30, y: 0)), (CGPoint(x: 5, y: 700), CGPoint(x: 5, y: 10))] {
+            let w = Walk(from: a, to: b), all = stride(from: 0, through: w.seconds, by: 1.0 / 60).map(w.stance)
+            XCTAssertEqual(w.stance(at: 0), Stance(at: a)); XCTAssertEqual(w.stance(at: w.seconds).at, b)
+            XCTAssertEqual(w.stance(at: w.seconds).tall, 1, accuracy: 0.001)
+            XCTAssertLessThan(w.seconds, 2.8)
+            // No jumps in place or shape between two pictures.
+            for (p, q) in zip(all, all.dropFirst()) {
+                XCTAssertLessThan(hypot(p.at.x - q.at.x, p.at.y - q.at.y), 32); XCTAssertLessThan(abs(p.tall - q.tall), 0.06); XCTAssertLessThan(abs(p.turn - q.turn), 5)
+            }
+        }
+        XCTAssertEqual(springy(0), 0, accuracy: 0.001); XCTAssertEqual(springy(1), 1, accuracy: 0.001)
+    }
+    func testSwing() {
+        var s = Swing()
+        for _ in 0..<30 { s.step(dx: 10, dt: 1.0 / 60) }
+        XCTAssertGreaterThan(s.angle, 5); XCTAssertLessThanOrEqual(s.angle, 30)
+        for _ in 0..<120 { s.step(dx: 0, dt: 1.0 / 60) }
+        XCTAssertEqual(s.angle, 0, accuracy: 0.5)
+    }
+    func testPushed() {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900), area = CGRect(x: 0, y: 70, width: 1440, height: 800)
+        XCTAssertEqual([10, 31, 40, 700, 1400, 1420, 1500].map { Shoo.pushed($0, screen: screen, area: area, others: []) }, [.left, .left, nil, nil, nil, .right, .right])
+        XCTAssertNil(Shoo.pushed(1430, screen: screen, area: area, others: [CGRect(x: 1440, y: 0, width: 1920, height: 1080)]))
+    }
 }

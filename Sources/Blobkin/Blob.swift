@@ -74,6 +74,10 @@ struct Blob {
     enum Mouth { case open, munch }
     var mouth: Mouth? = nil
     static let meal = 2.1
+    /// Leaning in from the edge of the screen, in degrees.
+    var lean = 0.0
+    /// In the air there is no shadow under the feet.
+    var aloft = false
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
 
@@ -93,7 +97,8 @@ struct Blob {
             c.fill(Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)), with: .color(color))
         }
 
-        if !tiny { oval(g, 100, 181, 66, 7, Color(0x43203f).opacity(0.18)) }
+        if lean != 0 { g.translateBy(x: 100, y: 106); g.rotate(by: .degrees(lean)); g.translateBy(x: -100, y: -106) }
+        if !tiny, lean == 0, !aloft { oval(g, 100, 181, 66, 7, Color(0x43203f).opacity(0.18)) }
         if mood == .nap, !tiny {
             for (i, d) in ["M158 40h16l-16 18h16", "M182 12h13l-13 15h13"].enumerated() {
                 var z = g

@@ -50,6 +50,16 @@ final class Pet: NSObject {
     private var spin = Spin(), dizzy = false
     private var tummy = Tummy(), mouth: Blob.Mouth?
     private(set) var treat: Treat?
+    private var shake = Shake(), lastPoint: CGPoint?, shooed = Date.distantPast, travelling = false
+    /// Where Pip hides. It looks out unless something needs you, and `peeks` is how it stands right now.
+    private(set) var edge = Shoo.Edge(rawValue: UserDefaults.standard.string(forKey: Key.petEdge) ?? "") { didSet { UserDefaults.standard.set(edge?.rawValue, forKey: Key.petEdge) } }
+    private(set) var peeks = false
+    /// Which way Pip leans in the picture: behind the edge, or held against it.
+    private var tilt: Shoo.Edge?
+    private var clock: Timer?, swing = Swing(), carried = false, lastX: CGFloat = 0, twist = 0.0, plop = false
+    /// On the way, in the hand or just landing. One picture is enough then, and quick to draw.
+    private var onTheMove: Bool { travelling || carried || plop }
+    private var wantsPeek: Bool { edge != nil && question == nil && store.focus.finished == nil }
 
     init(store: Store, open: @escaping (CGRect) -> Void) {
         self.store = store; self.open = open
@@ -74,17 +84,25 @@ final class Pet: NSObject {
     var live: CGImage? { view?.live }
 
     @objc nonisolated private func changed() { DispatchQueue.main.async { MainActor.assumeIsolated { self.update() } } }
-    @objc private func screens() { if let b = body { b.setFrameOrigin(Self.onScreen(b.frame.origin)); update() } }
+    @objc private func screens() {
+        guard let b = body else { return }
+        let s = stage(b)
+        // The edge may be gone, or be between two screens now.
+        if let e = edge, Shoo.edge(b.frame, screen: s.screen, area: s.area, others: s.others) != e { edge = nil }
+        halt()
+        if peeks, let e = edge { b.setFrameOrigin(hideout(e, b.frame, s)) } else { b.setFrameOrigin(Self.onScreen(b.frame.origin)) }
+        update()
+    }
 
     func update() {
         guard UserDefaults.standard.bool(forKey: Key.pet) else {
-            if body != nil { putAway(); mouse.forEach(NSEvent.removeMonitor); mouse = []; bubble?.orderOut(nil); body?.orderOut(nil); body?.contentView = nil; view = nil; bubble = nil; body = nil; said = nil }
+            if body != nil { halt(); carried = false; putAway(); mouse.forEach(NSEvent.removeMonitor); mouse = []; bubble?.orderOut(nil); body?.orderOut(nil); body?.contentView = nil; view = nil; bubble = nil; body = nil; said = nil }
             return
         }
         if body == nil { show() }
-        paint()
+        if wantsPeek != peeks { settle() } else { paint() }
         let hungry = store.mood == .hungry
-        if hungry, !wasHungry { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
+        if hungry, !wasHungry, !peeks { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
         greet()
         speak()
@@ -93,7 +111,7 @@ final class Pet: NSObject {
     /// Once on a special day, when someone is at the Mac and nothing else is going on.
     private func greet() {
         let u = UserDefaults.standard
-        guard let day = Together.special, store.snapshot != nil, question == nil, talk == nil, store.focus.timer == nil, !u.bool(forKey: Key.quiet),
+        guard let day = Together.special, store.snapshot != nil, question == nil, talk == nil, !peeks, store.focus.timer == nil, !u.bool(forKey: Key.quiet),
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < 60 || option("--date") != nil else { return }
         let mark = "\(day) \(Calendar.current.component(.year, from: Together.today))"
         guard u.string(forKey: Key.greeted) != mark else { return }
@@ -116,21 +134,30 @@ final class Pet: NSObject {
         view = v
         let u = UserDefaults.standard, main = NSScreen.screens.first?.visibleFrame ?? .zero
         let saved = u.object(forKey: Key.petX) == nil ? CGPoint(x: main.maxX - Self.size.width - 40, y: main.minY + 20) : CGPoint(x: u.double(forKey: Key.petX), y: u.double(forKey: Key.petY))
-        p.setFrameOrigin(option("--selfie") == nil ? Self.onScreen(saved) : CGPoint(x: -9000, y: 200))
+        p.setFrameOrigin(Self.testing ? CGPoint(x: -9000, y: 200) : Self.onScreen(saved))
+        if wantsPeek, let e = edge { peeks = true; tilt = e; p.setFrameOrigin(hideout(e, p.frame, stage(p))) }
         NotificationCenter.default.addObserver(self, selector: #selector(covered), name: NSWindow.didChangeOcclusionStateNotification, object: p)
         p.orderFrontRegardless()
         body = p
         // The mouse over other apps, and over Blobkin's own windows. Neither needs a permission.
-        mouse = [NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in MainActor.assumeIsolated { self?.aim() } },
-                 NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in MainActor.assumeIsolated { self?.aim() }; return e }].compactMap { $0 }
+        if !Self.testing { mouse = [NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in MainActor.assumeIsolated { self?.aim() } },
+                 NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in MainActor.assumeIsolated { self?.aim() }; return e }].compactMap { $0 } }
         aim()
     }
     private var mouse: [Any] = []
 
     /// Only Pip itself takes clicks. Everything around it, like the room for hats, belongs to the window behind.
-    func aim(_ at: CGPoint = NSEvent.mouseLocation) {
-        guard let body, let view, !view.held else { return }
-        let past = !view.touches(CGPoint(x: at.x - body.frame.minX, y: at.y - body.frame.minY))
+    func aim(_ at: CGPoint = NSEvent.mouseLocation, now: Date = Date()) {
+        guard let body, let view, !view.held, !travelling else { return }
+        func on(_ p: CGPoint) -> Bool { view.touches(CGPoint(x: p.x - body.frame.minX, y: p.y - body.frame.minY)) }
+        let past = !on(at)
+        if let l = lastPoint, l != at, !peeks {
+            // A fast pointer jumps, so look at the way in between, too.
+            let near = body.frame.insetBy(dx: -200, dy: -100).contains(at)
+            let crossed = near && (0...8).contains { let k = CGFloat($0) / 8; return on(CGPoint(x: l.x + (at.x - l.x) * k, y: l.y + (at.y - l.y) * k)) }
+            if shake.move(at.x, on: crossed, at: now) { lastPoint = at; shoo(now: now); return }
+        }
+        lastPoint = at
         if body.ignoresMouseEvents != past { body.ignoresMouseEvents = past }
     }
     @objc private func covered() { seen = body?.occlusionState.contains(.visible) == true; paint() }
@@ -139,8 +166,8 @@ final class Pet: NSObject {
 
     private func paint() {
         let u = UserDefaults.standard
-        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: store.sky.now, dizzy: dizzy, mouth: mouth)
-        view?.show(blob, moving: lively && seen && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
+        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: travelling || carried)
+        view?.show(blob, moving: lively && seen && !onTheMove && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
         aim()
     }
 
@@ -164,7 +191,7 @@ final class Pet: NSObject {
     private var words: Say? {
         if let talk, question.map(Store.key) == nil || question.map(Store.key) == talk.known { return talk.say }
         if let q = question { return Say(title: q.name, text: q.detail, button: store.app(for: q) != nil ? "Show me" : "Got it", session: q) }
-        if store.focus.timer != nil { return nil }
+        if store.focus.timer != nil || peeks { return nil }
         if let t = store.focus.finished { return Say(title: Focus.doneTitle, text: Focus.done(t), button: "Got it") }
         // Quiet mode keeps only the questions.
         if !UserDefaults.standard.bool(forKey: Key.quiet), store.mood == .cheer, let d = store.visible.first(where: { $0.state == .finished }) {
@@ -176,7 +203,7 @@ final class Pet: NSObject {
 
     private func speak() {
         guard body != nil else { return }
-        guard let w = words else { bubble?.orderOut(nil); bubble = nil; said = nil; return }
+        guard !travelling, let w = words else { bubble?.orderOut(nil); bubble = nil; said = nil; return }
         if w != said || bubble == nil {
             let view = NSHostingView(rootView: Bubble(say: w) { [weak self] in
                 guard let self else { return }
@@ -215,6 +242,8 @@ final class Pet: NSObject {
 
     /// A click: Pip reacts to where it was touched and tells the most useful thing. More clicks tell the rest.
     func boop(_ spot: Touch.Spot = .face) {
+        if travelling { return }
+        if peeks { comeOut(); return }
         let friend = Friend.chosen, asleep = store.mood == .nap
         if twirl() { return }
         if lively { view?.play(asleep ? .stir : Touch.move(friend, spot)) }
@@ -240,18 +269,197 @@ final class Pet: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.dizzy = false; self?.paint() }
         return true
     }
-    func moved(to o: CGPoint) { body?.setFrameOrigin(o); place() }
+    func moved(to o: CGPoint) {
+        guard let b = body else { return }
+        // A new picture and its turn have to show up together.
+        CATransaction.begin(); defer { CATransaction.commit() }
+        if !carried {
+            // Picked up, maybe in the middle of a hop.
+            halt(); carried = true; edge = nil; peeks = false; swing = Swing(); lastX = o.x; twist = 0
+            let was = tilt
+            tilt = nil; if was == nil { paint() } else { tilt = was }
+            if lively { run(3600) { [weak self] _, dt in self?.dangle(dt) } }
+        }
+        b.setFrameOrigin(o)
+        let s = stage(b), against = Shoo.pushed(o.x + Self.heart.x, screen: s.screen, area: s.area, others: s.others)
+        if against != tilt {
+            // Tips over softly: the new picture starts turned like the old one.
+            twist += tilt == nil ? (against == .right ? -60 : 60) : tilt == .right ? 60 : -60
+            tilt = against; paint()
+            if lively { hang() }
+        }
+        place()
+    }
+    private func dangle(_ dt: Double) {
+        guard let b = body else { return }
+        swing.step(dx: b.frame.minX - lastX, dt: dt); lastX = b.frame.minX
+        twist *= exp(-14 * dt)
+        hang()
+    }
+    private func hang() {
+        // Held at the head, so the feet stay behind. At the edge it turns around its middle.
+        view?.pose(Stance(at: .zero, turn: twist + (tilt == nil ? -swing.angle : 0), wide: 0.98, tall: 1.03), around: CGPoint(x: Self.heart.x, y: tilt == nil && abs(twist) < 5 ? 100 : Self.heart.y))
+    }
     func dropped() {
         guard let b = body else { return }
-        b.setFrameOrigin(Self.onScreen(b.frame.origin)); place()
-        if let t = treat, near(t.middle) { eat() } // Pip can come to the cookie, too
-        UserDefaults.standard.set(b.frame.minX, forKey: Key.petX); UserDefaults.standard.set(b.frame.minY, forKey: Key.petY)
+        CATransaction.begin(); defer { CATransaction.commit() }
+        halt(); carried = false
+        if let e = tilt { duck(behind: e); return }
+        let to = Self.testing ? Self.onScreen(b.frame.origin, [stage(b).area]) : Self.onScreen(b.frame.origin), from = b.frame.origin
+        if lively {
+            // Plop.
+            plop = true; paint()
+            let hung = twist - swing.angle
+            run(0.4) { [weak self] t, _ in
+                let k = min(1, t / 0.4), w = cos(k * 3 * .pi) * pow(1 - k, 2), e = springy(k)
+                b.setFrameOrigin(CGPoint(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e))
+                self?.view?.pose(Stance(at: .zero, turn: hung * cos(k * 2 * .pi) * pow(1 - k, 2), wide: 1 + 0.07 * w, tall: 1 - 0.11 * w), around: CGPoint(x: Self.heart.x, y: 100)); self?.place()
+            } done: { [weak self] in b.setFrameOrigin(to); self?.paint() }
+        } else { b.setFrameOrigin(to); paint() }
+        place()
+        if let t = treat, near(CGPoint(x: t.middle.x, y: t.middle.y)) { eat() } // Pip can come to the cookie, too
+        UserDefaults.standard.set(to.x, forKey: Key.petX); UserDefaults.standard.set(to.y, forKey: Key.petY)
+        // Someone who keeps dragging Pip away may like to know the quick way.
+        let u = UserDefaults.standard, n = u.integer(forKey: Key.drags)
+        if n < 3 { u.set(n + 1, forKey: Key.drags) }
+        if n == 2, treat == nil, question == nil { say(Say(title: "In your way?", text: "Just shake the pointer on me, and I’ll move."), for: 7) }
     }
+
+    // MARK: Out of the way
+
+    static let testing = option("--selfie") != nil
+    private typealias Stage = (screen: CGRect, area: CGRect, others: [CGRect])
+    private func stage(_ b: NSPanel) -> Stage {
+        // Tests play on a screen that nobody sees.
+        if Self.testing { let r = CGRect(x: -9600, y: 200, width: 1200, height: 800); return (r, r, []) }
+        let all = NSScreen.screens, mid = CGPoint(x: b.frame.midX, y: b.frame.midY)
+        guard let s = all.first(where: { $0.frame.contains(mid) }) ?? b.screen ?? all.first else { return (b.frame, b.frame, []) }
+        return (s.frame, s.visibleFrame, all.filter { $0 != s }.map(\.frame))
+    }
+    /// The frontmost window of the app in use. macOS tells where windows are without a permission, only not what they show.
+    static var windowInUse: CGRect? {
+        if testing { let v = (option("--window") ?? "").split(separator: ",").compactMap { Double($0) }; return v.count == 4 ? CGRect(x: v[0] - 9600, y: v[1] + 200, width: v[2], height: v[3]) : nil }
+        guard let app = NSWorkspace.shared.frontmostApplication?.processIdentifier, let top = NSScreen.screens.first?.frame.maxY,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
+        for w in list where w[kCGWindowOwnerPID as String] as? pid_t == app && w[kCGWindowLayer as String] as? Int == 0 {
+            guard let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d), r.width > 100, r.height > 100 else { continue }
+            return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
+        }
+        return nil
+    }
+
+    /// Shaken: to a better corner first, and behind the edge when that was not enough.
+    private func shoo(now: Date) {
+        UserDefaults.standard.set(9, forKey: Key.drags) // knows the trick already
+        if now.timeIntervalSince(shooed) < 15, tuck() { return }
+        shooed = now
+        moveOver()
+    }
+    @objc func moveOver() {
+        guard let b = body, !travelling else { return }
+        let s = stage(b), to = Shoo.corner(b.frame, in: s.area, window: Self.windowInUse, pointer: lastPoint ?? CGPoint(x: b.frame.midX, y: b.frame.midY))
+        edge = nil; peeks = false; tilt = nil
+        UserDefaults.standard.set(to.x, forKey: Key.petX); UserDefaults.standard.set(to.y, forKey: Key.petY)
+        go(to) { [weak self] in self?.say(Say(text: "Oops, sorry!"), for: 2) }
+    }
+    /// Behind the nearer edge.
+    @discardableResult func tuck() -> Bool {
+        guard let b = body, !travelling else { return false }
+        let s = stage(b)
+        guard let e = Shoo.edge(b.frame, screen: s.screen, area: s.area, others: s.others) else { return false }
+        duck(behind: e)
+        return true
+    }
+    private func duck(behind e: Shoo.Edge) {
+        edge = e
+        if treat != nil { putAway() }
+        talks += 1; talk = nil; chatting = false
+        settle()
+    }
+    func comeOut() {
+        edge = nil
+        settle { [weak self] in self?.say(Say(text: "Here I am!"), for: 2) }
+    }
+
+    /// The middle of Pip's body, from the corner of its window.
+    static let heart = CGPoint(x: 72, y: 56)
+    /// The eyes stay visible, the rest is behind the edge.
+    private func hideout(_ e: Shoo.Edge, _ f: CGRect, _ s: Stage) -> CGPoint {
+        CGPoint(x: e == .right ? s.screen.maxX - 86 : s.screen.minX - 58, y: min(max(f.minY, s.area.minY), s.area.maxY - f.height))
+    }
+    /// Goes behind the edge or steps out from it.
+    private func settle(_ done: (() -> Void)? = nil) {
+        guard let b = body, !travelling, !carried else { return }
+        let s = stage(b), was = tilt
+        peeks = wantsPeek
+        let side = peeks ? edge! : was ?? .right
+        let beside = CGPoint(x: side == .left ? s.area.minX + 8 : s.area.maxX - b.frame.width - 8, y: hideout(side, b.frame, s).y)
+        if peeks {
+            let slip = { [weak self] in guard let self else { return }; slide(to: hideout(side, b.frame, s), side, leaning: true, done) }
+            // Walks there first, unless it is at the edge already.
+            if was == nil, lively, hypot(b.frame.minX - beside.x, b.frame.minY - beside.y) > 30 { go(beside, then: slip) } else { slip() }
+        } else {
+            UserDefaults.standard.set(beside.x, forKey: Key.petX); UserDefaults.standard.set(beside.y, forKey: Key.petY)
+            slide(to: beside, side, leaning: false, done)
+        }
+    }
+    /// Tips over behind the edge, or up again.
+    private func slide(to: CGPoint, _ side: Shoo.Edge, leaning: Bool, _ done: (() -> Void)?) {
+        guard let b = body else { return }
+        let from = b.frame.origin, turned = (tilt != nil) != leaning
+        CATransaction.begin(); defer { CATransaction.commit() }
+        travelling = true; tilt = leaning ? side : nil
+        paint(); speak()
+        guard lively else { arrive(to, done); return }
+        // The new picture starts turned like the old one.
+        let start = !turned ? twist : (side == .right ? 60.0 : -60) * (leaning ? -1 : 1), seconds = 0.5
+        run(seconds) { [weak self] t, _ in
+            let k = springy(t / seconds)
+            b.setFrameOrigin(CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k))
+            self?.view?.pose(Stance(at: .zero, turn: start * (1 - k)), around: Self.heart)
+        } done: { [weak self] in self?.arrive(to, done) }
+    }
+    /// Hops to a place on the screen.
+    private func go(_ to: CGPoint, then done: (() -> Void)? = nil) {
+        guard let b = body else { return }
+        CATransaction.begin(); defer { CATransaction.commit() }
+        travelling = true
+        paint(); speak()
+        guard lively else { arrive(to, done); return }
+        let walk = Walk(from: b.frame.origin, to: to)
+        run(walk.seconds) { [weak self] t, _ in let s = walk.stance(at: t); b.setFrameOrigin(s.at); self?.view?.pose(s) }
+        done: { [weak self] in self?.arrive(to, done) }
+    }
+    private func arrive(_ to: CGPoint, _ done: (() -> Void)?) {
+        travelling = false; twist = 0; shake = Shake(); lastPoint = nil
+        body?.setFrameOrigin(to)
+        if let done { done() }
+        aim(); update()
+    }
+
+    /// Calls `step` for every picture, with the time since the start and since the last one.
+    private func run(_ seconds: Double, _ step: @escaping (Double, Double) -> Void, done: @escaping () -> Void = {}) {
+        clock?.invalidate()
+        let start = CACurrentMediaTime()
+        var last = start
+        let t = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
+            guard let self else { return }
+            let now = CACurrentMediaTime()
+            if now - start >= seconds { self.halt(); done(); return }
+            step(now - start, min(0.05, now - last)); last = now
+        } }
+        RunLoop.main.add(t, forMode: .common)
+        clock = t
+        step(0, 0)
+    }
+    private func halt() { clock?.invalidate(); clock = nil; travelling = false; plop = false; view?.pose(nil) }
+
     var menu: NSMenu {
         let m = NSMenu()
         m.addItem(withTitle: "Open Blobkin", action: #selector(openWindow), keyEquivalent: "").target = self
         store.focus.addItems(to: m)
-        m.addItem(withTitle: treat == nil ? "Give a Cookie" : "Put the Cookie Away", action: #selector(cookie), keyEquivalent: "").target = self
+        if !peeks { m.addItem(withTitle: "Move Over", action: #selector(moveOver), keyEquivalent: "").target = self }
+        if !peeks { m.addItem(withTitle: treat == nil ? "Give a Cookie" : "Put the Cookie Away", action: #selector(cookie), keyEquivalent: "").target = self }
         m.addItem(withTitle: "Hide from the Desktop", action: #selector(hide), keyEquivalent: "").target = self
         return m
     }
@@ -359,7 +567,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.mouth.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
+        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.lean) \(blob.aloft) \(blob.mouth.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
         guard new != look else { return }
         look = new; worn = blob.hat != .none && blob.hat != .flower
         // One loop per mood. Most go up and come back the same way, so half of it is enough.
@@ -403,6 +611,19 @@ final class PetView: NSView {
     private func set(_ i: CGImage?) { CATransaction.begin(); CATransaction.setDisableActions(true); picture.contents = i; CATransaction.commit() }
 
     var current: Int { pictures.firstIndex { $0 === (picture.presentation()?.contents as AnyObject?) } ?? -1 }
+
+    /// Holds the body in one pose, turned around `around` or around the feet. Nil lets it stand normally.
+    func pose(_ s: Stance?, around: CGPoint? = nil) {
+        let around = around ?? CGPoint(x: Pet.size.width / 2, y: 9)
+        var t = CATransform3DIdentity
+        if let s {
+            let x = around.x - Pet.size.width / 2, y = around.y - Pet.size.height / 2
+            t = CATransform3DMakeTranslation(x, y, 0)
+            t = CATransform3DRotate(t, s.turn * .pi / 180, 0, 0, 1)
+            t = CATransform3DTranslate(CATransform3DScale(t, s.wide, s.tall, 1), -x, -y, 0)
+        }
+        CATransaction.begin(); CATransaction.setDisableActions(true); picture.transform = t; CATransaction.commit()
+    }
 
     /// Moves the whole picture for a moment, on top of the loop.
     func play(_ m: Touch.Move) {
