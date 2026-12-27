@@ -78,7 +78,7 @@ final class Pet: NSObject {
 
     func update() {
         guard UserDefaults.standard.bool(forKey: Key.pet) else {
-            if body != nil { putAway(); bubble?.orderOut(nil); body?.orderOut(nil); body?.contentView = nil; view = nil; bubble = nil; body = nil; said = nil }
+            if body != nil { putAway(); mouse.forEach(NSEvent.removeMonitor); mouse = []; bubble?.orderOut(nil); body?.orderOut(nil); body?.contentView = nil; view = nil; bubble = nil; body = nil; said = nil }
             return
         }
         if body == nil { show() }
@@ -120,6 +120,18 @@ final class Pet: NSObject {
         NotificationCenter.default.addObserver(self, selector: #selector(covered), name: NSWindow.didChangeOcclusionStateNotification, object: p)
         p.orderFrontRegardless()
         body = p
+        // The mouse over other apps, and over Blobkin's own windows. Neither needs a permission.
+        mouse = [NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in MainActor.assumeIsolated { self?.aim() } },
+                 NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in MainActor.assumeIsolated { self?.aim() }; return e }].compactMap { $0 }
+        aim()
+    }
+    private var mouse: [Any] = []
+
+    /// Only Pip itself takes clicks. Everything around it, like the room for hats, belongs to the window behind.
+    func aim(_ at: CGPoint = NSEvent.mouseLocation) {
+        guard let body, let view, !view.held else { return }
+        let past = !view.touches(CGPoint(x: at.x - body.frame.minX, y: at.y - body.frame.minY))
+        if body.ignoresMouseEvents != past { body.ignoresMouseEvents = past }
     }
     @objc private func covered() { seen = body?.occlusionState.contains(.visible) == true; paint() }
 
@@ -129,6 +141,7 @@ final class Pet: NSObject {
         let u = UserDefaults.standard
         let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: store.sky.now, dizzy: dizzy, mouth: mouth)
         view?.show(blob, moving: lively && seen && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
+        aim()
     }
 
     /// The nearest spot that is completely visible, for example after a monitor is unplugged.
@@ -172,7 +185,7 @@ final class Pet: NSObject {
                 if w.button == "Show me" { store.show(s) } else { store.dismiss(s) }
             })
             let p = bubble ?? Self.panel(.zero)
-            p.contentView = view
+            p.contentView = view; p.acceptsMouseMovedEvents = true
             p.setContentSize(view.fittingSize)
             bubble = p; said = w
         }
@@ -184,7 +197,7 @@ final class Pet: NSObject {
     private func place() {
         guard let body, let bubble else { return }
         let f = body.frame, s = bubble.frame.size, area = body.screen?.visibleFrame ?? f.insetBy(dx: -300, dy: -300)
-        let above = f.maxY - 20
+        let above = f.minY + min((view?.top ?? Self.size.height) + 14, Self.size.height - 20) // near the head, or the hat
         bubble.setFrameOrigin(CGPoint(x: min(max(f.midX - s.width / 2, area.minX + 4), area.maxX - s.width - 4), y: above + s.height <= area.maxY ? above : f.minY - s.height + 4))
     }
 
@@ -300,7 +313,12 @@ final class Pet: NSObject {
 final class PetView: NSView {
     weak var pet: Pet?
     private var look = "", worn = false, grab: CGPoint?, start = CGPoint.zero, dragging = false
-    private(set) var pictures: [CGImage] = []
+    private(set) var pictures: [CGImage] = [] { didSet { outline() } }
+    /// Where Pip is in any of its pictures, one byte for each point, and how high that reaches.
+    private var shape: [UInt8] = []
+    private(set) var top: CGFloat = 0
+    /// Pressed right now, perhaps on the way to another spot.
+    var held: Bool { grab != nil }
     private let picture = CALayer()
 
     override init(frame: NSRect) {
@@ -309,8 +327,35 @@ final class PetView: NSView {
         picture.frame = CGRect(origin: .zero, size: Pet.size)
         layer?.addSublayer(picture)
         setAccessibilityElement(true); setAccessibilityRole(.button)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
     required init?(coder: NSCoder) { nil }
+    override func mouseMoved(with event: NSEvent) { pet?.aim() }
+    override func mouseEntered(with event: NSEvent) { pet?.aim() }
+    override func mouseExited(with event: NSEvent) { pet?.aim() }
+
+    private func outline() {
+        let w = Int(Pet.size.width), h = Int(Pet.size.height)
+        guard let g = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return }
+        var all = [UInt8](repeating: 0, count: w * h)
+        for p in pictures {
+            g.clear(CGRect(x: 0, y: 0, width: w, height: h)); g.draw(p, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let d = g.data?.assumingMemoryBound(to: UInt8.self) else { return }
+            for i in 0..<w * h { all[i] = max(all[i], d[i]) }
+        }
+        shape = all
+        // The first row in memory is the top one. The shadow is too pale to count.
+        top = (0..<h).first { y in (0..<w).contains { all[y * w + $0] > 128 } }.map { CGFloat(h - $0) } ?? CGFloat(h)
+    }
+    /// On Pip, or so close that it was meant. `p` is measured from the bottom left corner.
+    func touches(_ p: CGPoint) -> Bool {
+        let w = Int(Pet.size.width), h = Int(Pet.size.height)
+        guard shape.count == w * h else { return false }
+        return [(0, 0), (4, 0), (-4, 0), (0, 4), (0, -4), (3, 3), (-3, 3), (3, -3), (-3, -3)].contains { dx, dy in
+            let x = Int(p.x) + dx, y = h - 1 - (Int(p.y) + dy)
+            return (0..<w).contains(x) && (0..<h).contains(y) && shape[y * w + x] > 128
+        }
+    }
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
@@ -392,6 +437,7 @@ final class PetView: NSView {
     override func accessibilityPerformPress() -> Bool { pet?.boop(); return true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
+        guard touches(convert(event.locationInWindow, from: nil)) else { return }
         start = NSEvent.mouseLocation; dragging = false
         grab = window.map { CGPoint(x: start.x - $0.frame.minX, y: start.y - $0.frame.minY) }
     }
@@ -410,8 +456,9 @@ final class PetView: NSView {
             else if event.clickCount < 2 { let p = convert(event.locationInWindow, from: nil); pet?.boop(Touch.spot(p, hat: worn)) }
         }
         grab = nil
+        pet?.aim()
     }
-    override func menu(for event: NSEvent) -> NSMenu? { pet?.menu }
+    override func menu(for event: NSEvent) -> NSMenu? { touches(convert(event.locationInWindow, from: nil)) ? pet?.menu : nil }
 }
 
 private struct Bubble: View {

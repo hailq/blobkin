@@ -96,6 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 wait += 0.7
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
                     guard let w = pet.body else { print("no pet"); return }
+                    pet.aim(CGPoint(x: w.frame.minX + v[0], y: w.frame.minY + v[1]))
+                    if w.ignoresMouseEvents { print("click \(n + 1): goes to the window behind"); return }
                     for k in 1...max(1, v.count > 2 ? Int(v[2]) : 1) { for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                         NSEvent.mouseEvent(with: t, location: CGPoint(x: v[0], y: v[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: k, pressure: 1).map(w.sendEvent)
                     } }
@@ -152,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 print("menu bar: \(shown), title '\(item.button?.title ?? "")', at \(item.button?.window?.frame ?? .zero), window open \(panel?.isVisible == true)")
                 func titles(_ m: NSMenu) -> String { m.items.filter { !$0.isSeparatorItem }.map { $0.title + ($0.submenu.map { " (\(titles($0)))" } ?? "") }.joined(separator: ", ") }
                 print("menus: \(titles(menu)); pet: \(titles(pet.menu)); says: \(pet.saying ?? "nothing")")
+                if let b = pet.body, let c = pet.bubble { print("bubble at \(c.frame.minX - b.frame.minX), \(c.frame.minY - b.frame.minY)") }
                 NSApp.terminate(nil)
             }
         }
