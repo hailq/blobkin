@@ -26,7 +26,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     var onChange: () -> Void = {}
 
     let sky: Sky, focus: Focus, updates: Updates
-    private let demo: Snapshot?
+    private var demo: Snapshot?
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
     private let places = Engine.Places()
@@ -109,11 +109,14 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         [Bundle.main.bundlePath + "/Contents/Helpers/blobkin-helper", (Bundle.main.executablePath! as NSString).deletingLastPathComponent + "/blobkin-helper"]
             .first(where: FileManager.default.isExecutableFile)
     }
+    /// Tests change what the demo shows.
+    func pretend(_ s: Snapshot) { demo = s; snapshot = s; onChange() }
     var isDemo: Bool { demo != nil }
     var hasCodex: Bool { FileManager.default.fileExists(atPath: (places.codex as NSString).deletingLastPathComponent) }
     /// Without any notes Pip cannot hear questions, so it offers its helper.
     var offerHelper: Bool { helperOn == false && !places.hasCockpit }
     /// "Only a few Claude cookies left."
+    var lowWords: String? { snapshot?.hungriest(at: now) == nil ? nil : hungryWords }
     var hungryWords: String {
         guard let h = snapshot?.hungriest(at: now) else { return "Only a few cookies left." }
         return h.left < 1 ? "\(h.provider.name) is out of cookies." : "Only a few \(h.provider.name) cookies left."

@@ -25,6 +25,22 @@ public struct Shake: Sendable {
     }
 }
 
+/// What is worth a bubble while Pip hides: each finished session once, and low cookies once.
+public struct Tidings: Sendable {
+    public enum News: Equatable, Sendable { case finished(String), low(String) }
+    private var heard: Set<String>?, low: String?
+    public init() {}
+    /// Everything here is known already, for example because Pip stood there and said it.
+    public mutating func know(finished: [String], low: String?) { heard = (heard ?? []).union(finished); self.low = low }
+    /// The next news, or nil. What was finished before the first call is old news.
+    public mutating func next(finished: [String], low: String?) -> News? {
+        guard let known = heard else { heard = Set(finished); return next(finished: finished, low: low) }
+        if let f = finished.first(where: { !known.contains($0) }) { heard?.insert(f); return .finished(f) }
+        defer { self.low = low }
+        return low.flatMap { $0 == self.low ? nil : .low($0) }
+    }
+}
+
 public enum Shoo {
     /// The corner of `area` where Pip covers least of `window`. When several are as good, the one farthest from
     /// the pointer. Never the corner it is in already.

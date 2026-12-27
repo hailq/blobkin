@@ -53,6 +53,7 @@ final class Pet: NSObject {
     private var shake = Shake(), lastPoint: CGPoint?, shooed = Date.distantPast, travelling = false
     /// Where Pip hides. It looks out unless something needs you, and `peeks` is how it stands right now.
     private(set) var edge = Shoo.Edge(rawValue: UserDefaults.standard.string(forKey: Key.petEdge) ?? "") { didSet { UserDefaults.standard.set(edge?.rawValue, forKey: Key.petEdge) } }
+    private var tidings = Tidings()
     private(set) var peeks = false
     /// Which way Pip leans in the picture: behind the edge, or held against it.
     private var tilt: Shoo.Edge?
@@ -100,12 +101,33 @@ final class Pet: NSObject {
             return
         }
         if body == nil { show() }
+        tell()
         if wantsPeek != peeks { settle() } else { paint() }
         let hungry = store.mood == .hungry
-        if hungry, !wasHungry, !peeks { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
+        if hungry, !wasHungry, edge == nil { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
         greet()
         speak()
+    }
+
+    /// While Pip hides, news shows up in a bubble next to it for a moment. Pip stays where it is.
+    private func tell() {
+        guard store.snapshot != nil else { return }
+        let done = store.visible.filter { $0.state == .finished }, calm = store.focus.timer == nil && store.focus.finished == nil && question == nil
+        let quiet = UserDefaults.standard.bool(forKey: Key.quiet)
+        if edge == nil || quiet {
+            // Out here everything is said the usual way, and in quiet mode nothing is.
+            if calm || quiet { tidings.know(finished: done.map(Store.key), low: store.lowWords) }
+            return
+        }
+        guard talk == nil, peeks, !travelling, !carried else { return }
+        // Nobody is there to hear it: later, then.
+        let here = Self.testing || CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < 60
+        guard calm, here, let next = tidings.next(finished: done.map(Store.key), low: store.lowWords) else { return }
+        switch next {
+        case .finished(let k): guard let d = done.first(where: { Store.key($0) == k }) else { return }; say(Say(title: d.name, text: "is finished!", button: "Got it", session: d), for: 8)
+        case .low(let words): say(Say(text: "Psst. \(words)"), for: 8)
+        }
     }
 
     /// Once on a special day, when someone is at the Mac and nothing else is going on.
@@ -223,7 +245,7 @@ final class Pet: NSObject {
     /// Above Pip's head, or below when there is no room.
     private func place() {
         guard let body, let bubble else { return }
-        let f = body.frame, s = bubble.frame.size, area = body.screen?.visibleFrame ?? f.insetBy(dx: -300, dy: -300)
+        let f = body.frame, s = bubble.frame.size, area = stage(body).area
         let above = f.minY + min((view?.top ?? Self.size.height) + 14, Self.size.height - 20) // near the head, or the hat
         bubble.setFrameOrigin(CGPoint(x: min(max(f.midX - s.width / 2, area.minX + 4), area.maxX - s.width - 4), y: above + s.height <= area.maxY ? above : f.minY - s.height + 4))
     }
@@ -236,7 +258,10 @@ final class Pet: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if self?.talks == mine { self?.quiet() } }
     }
     private var talks = 0
-    private func quiet() { talks += 1; talk = nil; chatting = false; speak() }
+    private func quiet() {
+        talks += 1; talk = nil; chatting = false; speak()
+        if edge != nil { changed() } // more news
+    }
 
     // MARK: Hands
 

@@ -129,6 +129,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     case "beside": for i in 0..<24 { pet.aim(CGPoint(x: mid.x + 160 + 30 * sin(Double(i) * 0.9), y: mid.y), now: t + Double(i) * 0.03) }
                     case "over": pet.moveOver()
                     case "tuck": pet.tuck()
+                    case "finish": store.pretend(Demo.snapshot(.cheer))
+                    case "low": store.pretend(Demo.snapshot(.hungry))
+                    case "ask": store.pretend(Demo.snapshot(.wave))
+                    case "calm": store.pretend(Demo.snapshot(.happy))
                     case let d where d.hasPrefix("drag"):
                         // Carried to an x from the left side of the test screen, in half a second, like drag1130.
                         let to = CGFloat(Double(d.dropFirst(4)) ?? 0) - 9600

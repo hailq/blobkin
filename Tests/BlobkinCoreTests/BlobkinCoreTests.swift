@@ -456,4 +456,18 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual([10, 31, 40, 700, 1400, 1420, 1500].map { Shoo.pushed($0, screen: screen, area: area, others: []) }, [.left, .left, nil, nil, nil, .right, .right])
         XCTAssertNil(Shoo.pushed(1430, screen: screen, area: area, others: [CGRect(x: 1440, y: 0, width: 1920, height: 1080)]))
     }
+
+    func testTidings() {
+        var t = Tidings()
+        XCTAssertNil(t.next(finished: ["old"], low: nil)) // finished before Blobkin looked
+        XCTAssertEqual(t.next(finished: ["old", "a", "b"], low: "few"), .finished("a"))
+        XCTAssertEqual(t.next(finished: ["old", "a", "b"], low: "few"), .finished("b"))
+        XCTAssertEqual(t.next(finished: ["old", "a", "b"], low: "few"), .low("few"))
+        XCTAssertNil(t.next(finished: ["old", "a", "b"], low: "few"))
+        XCTAssertEqual(t.next(finished: [], low: "out"), .low("out"))
+        XCTAssertNil(t.next(finished: [], low: nil)) // refilled
+        XCTAssertEqual(t.next(finished: [], low: "few"), .low("few"))
+        t.know(finished: ["c"], low: "out")
+        XCTAssertNil(t.next(finished: ["c"], low: "out"))
+    }
 }
