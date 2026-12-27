@@ -55,7 +55,7 @@ final class ClaudeLogs {
             let quiet = now - s.last
             if quiet > 8 * hour || s.stopped || (!s.done && quiet > 30 * minute) { return nil }
             return Session(id: id, provider: .claude, project: s.project, state: s.done ? .finished : .working,
-                           detail: s.done ? "Finished" : "Working", since: s.done ? s.last : s.turnStart, last: s.last, place: s.place)
+                           detail: s.done ? "Finished" : "Working", since: s.done ? s.last : s.turnStart, last: s.last, place: s.place, took: s.done ? s.last - s.turnStart : nil)
         }
     }
 }

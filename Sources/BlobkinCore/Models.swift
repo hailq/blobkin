@@ -16,10 +16,14 @@ public struct Session: Codable, Identifiable, Equatable, Sendable {
     public var place: Place?
     /// Stopped because a limit is used up. Waiting helps, the user cannot.
     public var limitReached = false
+    /// How long the work took, for a finished session. Nil when the start was not seen.
+    public var took: Millis?
+    /// "is finished! It took 12 min."
+    public var doneWords: String { (took ?? 0) >= minute ? "is finished! It took \(ago(0, now: took!))." : "is finished!" }
 
-    public init(id: String, provider: Provider, project: String, state: State, detail: String, since: Millis, last: Millis, place: Place? = nil, limitReached: Bool = false) {
+    public init(id: String, provider: Provider, project: String, state: State, detail: String, since: Millis, last: Millis, place: Place? = nil, limitReached: Bool = false, took: Millis? = nil) {
         self.id = id; self.provider = provider; self.project = project; self.state = state; self.detail = detail
-        self.since = since; self.last = last; self.place = place; self.limitReached = limitReached
+        self.since = since; self.last = last; self.place = place; self.limitReached = limitReached; self.took = took
     }
 }
 

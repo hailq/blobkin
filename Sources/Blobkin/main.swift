@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.imagePosition = .imageLeading
         store.onChange = { [weak self] in self?.updateIcon(); self?.pet.update() }
+        pet.doorway = { [weak self] in self?.panel?.frame }
         store.onShow = { [weak self] in self?.close() }
         store.start()
         updateIcon()
@@ -51,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if let file = option("--selfie") { selfie(file, after: option("--after").flatMap(Double.init) ?? 6) }
-        else if !store.isDemo, UserDefaults.standard.object(forKey: Key.welcome) == nil || UserDefaults.standard.integer(forKey: Key.welcome) <= Welcome.steps {
+        else if !store.isDemo, UserDefaults.standard.object(forKey: Key.welcome) == nil || !Welcome.over(UserDefaults.standard.integer(forKey: Key.welcome)) {
             // First run: say hello without waiting for a click. The menu bar needs a moment to place the icon.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in if panel == nil { toggle() } }
         }
@@ -79,13 +80,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             // Real clicks on the desktop pet, like 75,140/75,50, or 75,50,2 for a double click.
             for (n, c) in (option("--boop") ?? "").split(separator: "/").enumerated() {
-                if c == "button" {
+                if c == "button" || c == "also" {
                     // The button in the pet's bubble.
                     wait += 0.7
                     DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
                         guard let b = pet.bubble else { print("no bubble"); return }
                         for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                            NSEvent.mouseEvent(with: t, location: CGPoint(x: b.frame.width / 2, y: 28), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: b.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map { NSApp.postEvent($0, atStart: false) }
+                            NSEvent.mouseEvent(with: t, location: CGPoint(x: b.frame.width * (pet.twoButtons ? c == "also" ? 0.7 : 0.35 : 0.5), y: 28), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: b.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map { NSApp.postEvent($0, atStart: false) }
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in print("after the button: \(pet.saying ?? "nothing"), \(store.mood)") }
                     }
@@ -129,6 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     case "beside": for i in 0..<24 { pet.aim(CGPoint(x: mid.x + 160 + 30 * sin(Double(i) * 0.9), y: mid.y), now: t + Double(i) * 0.03) }
                     case "over": pet.moveOver()
                     case "tuck": pet.tuck()
+                    case "away": Pet.pretendIdle = 600; pet.update()
+                    case "busy": store.pretend(Demo.busy())
+                    case "back": Pet.pretendIdle = 0; pet.update()
                     case "finish": store.pretend(Demo.snapshot(.cheer))
                     case "low": store.pretend(Demo.snapshot(.hungry))
                     case "ask": store.pretend(Demo.snapshot(.wave))
@@ -265,7 +269,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 let args = CommandLine.arguments
 func option(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
 
-if args.contains("--dump") {
+if args.contains("--links") {
+    // Where "Show me" would go for every session, without going there.
+    for s in Engine().collect().sessions { print(s.name, "→", Doorway.link(s)?.absoluteString ?? "only the app") }
+} else if args.contains("--dump") {
     // Prints what Blobkin sees, for checking it against other tools.
     let now = option("--dump").flatMap(Double.init) ?? Date().timeIntervalSince1970 * 1000
     print(String(data: try JSONEncoder().encode(Engine().collect(now: now)), encoding: .utf8)!)

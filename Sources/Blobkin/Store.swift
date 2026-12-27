@@ -7,7 +7,9 @@ import UserNotifications
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let focus = "focus", askedNotify = "askedNotify", askedHelper = "askedHelper", askedUpdates = "askedUpdates"
-    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags"
+    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet"
+    /// `drags` once someone knows how to shoo Pip.
+    static let knowsShaking = 9
     /// The step of the first run, past the last one when it is over.
     static let welcome = "welcome"
     /// Put away with "Got it": the hint on how to see that provider's cookies.
@@ -211,7 +213,13 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     func show(_ s: Session) {
         if s.state == .finished { dismiss(s) }
-        if let url = app(for: s) { NSWorkspace.shared.openApplication(at: url, configuration: .init()); onShow() }
+        guard let url = app(for: s) else { return }
+        onShow()
+        func open() { NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
+        guard let link = Doorway.link(s) else { open(); return }
+        NSWorkspace.shared.open([link], withApplicationAt: url, configuration: .init()) { _, problem in
+            if problem != nil { DispatchQueue.main.async { MainActor.assumeIsolated { open() } } }
+        }
     }
 
     // MARK: Notifications

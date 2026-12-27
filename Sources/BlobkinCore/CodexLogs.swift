@@ -4,7 +4,7 @@ import BlobkinNotes
 final class CodexLogs {
     struct File {
         var id: String, project = "Unknown", model = "codex", total: JSON? = nil, last: Millis, since: Millis
-        var state = Session.State.idle, place: Session.Place? = nil
+        var state = Session.State.idle, place: Session.Place? = nil, took: Millis? = nil
     }
     private(set) var uses: [Use] = []
     private(set) var limits: [Limit] = []
@@ -33,7 +33,7 @@ final class CodexLogs {
                 f.place = p.text("originator")?.contains("Desktop") == true ? .codexApp : .terminal
             case ("turn_context", _): f.model = p.text("model") ?? f.model
             case (_, "task_started"): f.state = .working; f.since = t
-            case (_, "task_complete"): f.state = .finished; f.since = t
+            case (_, "task_complete"): f.took = f.state == .working ? t - f.since : nil; f.state = .finished; f.since = t
             case (_, "turn_aborted"): f.state = .idle; f.since = t
             case (_, "token_count"): count(p, t, &f)
             default: break
@@ -70,7 +70,7 @@ final class CodexLogs {
     func sessions(now: Millis) -> [Session] {
         files.values.filter { $0.state != .idle && now - $0.last < ($0.state == .working ? 0.5 : 8) * hour }.map {
             Session(id: $0.id, provider: .codex, project: $0.project, state: $0.state,
-                    detail: $0.state == .finished ? "Finished" : "Working", since: $0.since, last: $0.last, place: $0.place)
+                    detail: $0.state == .finished ? "Finished" : "Working", since: $0.since, last: $0.last, place: $0.place, took: $0.state == .finished ? $0.took : nil)
         }
     }
 }

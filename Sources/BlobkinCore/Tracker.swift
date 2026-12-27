@@ -2,7 +2,7 @@ import Foundation
 
 /// Follows sessions through the small events the Claude Code helper writes down.
 final class Tracker {
-    private struct Entry { var session: Session; var pending: String? }
+    private struct Entry { var session: Session; var pending: String?; var asked: Millis? }
     private var entries: [String: Entry] = [:]
 
     private static let tools = [
@@ -24,10 +24,14 @@ final class Tracker {
         func set(_ state: Session.State, _ detail: String, pending: String? = nil, limit: Bool = false) {
             if entry.session.state != state || state == .needs { entry.session.since = t }
             entry.session.state = state; entry.session.detail = detail; entry.session.limitReached = limit; entry.pending = pending
+            if state != .finished { entry.session.took = nil }
         }
         let ask = tool.flatMap { Self.asks[$0] }
         switch event {
-        case "UserPromptSubmit": set(.working, "Thinking")
+        case "UserPromptSubmit":
+            // More words while it works belong to the same work.
+            if entry.asked == nil || entry.session.state != .working { entry.asked = t }
+            set(.working, "Thinking")
         case "PreToolUse": if let ask { set(.needs, ask, pending: tool) }
         case "PermissionRequest": set(.needs, ask ?? (tool == "Bash" ? "Wants to run a command" : tool?.hasPrefix("mcp__") == true ? "Wants to use a connector" : "Asks for permission"), pending: tool)
         case "PostToolUse", "PostToolUseFailure":
@@ -36,7 +40,9 @@ final class Tracker {
             set(.working, tool.flatMap { Self.tools[$0] } ?? (tool?.hasPrefix("mcp__") == true ? "Using a connector" : "Working"))
         case "Notification":
             if let n = e.text("nt"), n == "elicitation_dialog" || n == "elicitation_url_dialog" { set(.needs, "A connector needs your input") }
-        case "Stop": set(.finished, "Finished")
+        case "Stop":
+            set(.finished, "Finished")
+            if let a = entry.asked { entry.session.took = t - a; entry.asked = nil }
         case "StopFailure":
             let limit = e.text("err") == "rate_limit"
             set(.needs, limit ? "Out of cookies" : "Stopped by an error", limit: limit)
@@ -47,7 +53,7 @@ final class Tracker {
     /// Claude Code reports nothing when the user interrupts, so that comes from the logs.
     func interrupted(_ id: String, at t: Millis) {
         guard var e = entries[id], e.session.state != .idle, t >= e.session.last - 2000 else { return }
-        e.session.state = .idle; e.session.detail = "Interrupted"; e.session.since = t; e.session.limitReached = false; e.pending = nil
+        e.session.state = .idle; e.session.detail = "Interrupted"; e.session.since = t; e.session.limitReached = false; e.session.took = nil; e.pending = nil; e.asked = nil
         entries[id] = e
     }
 

@@ -14,7 +14,10 @@ enum Demo {
         case .happy, .nap: sessions = []
         case .focus, .hungry: sessions = [work, s("billing-api", .working, "Working", 21, .codex)]
         case .wave: sessions = [s("storefront", .needs, "Wants to run a command", 3), work]
-        case .cheer: sessions = [work, s("mobile-app", .finished, "Finished", 1, .codex)]
+        case .cheer:
+            var done = s("mobile-app", .finished, "Finished", 1, .codex)
+            done.took = 12 * minute
+            sessions = [work, done]
         }
         let used: Double = [.happy: 8, .hungry: 86, .nap: 100][m] ?? 42
         let week = [[210, 90], [340, 120], [180, 260], [60, 20], [30, 0], [420, 150], [290, 110]].enumerated().map { DayTokens(start: startOfDay(now, back: 6 - $0), claude: Double($1[0]) * 1000, codex: Double($1[1]) * 1000) }
@@ -23,6 +26,13 @@ enum Demo {
             Limit(provider: .claude, label: "Week", used: 31, resetsAt: now + 3 * day, window: 7 * day, at: now),
             Limit(provider: .codex, label: "5 hours", used: m == .nap ? 100 : 35, resetsAt: now + 205 * minute, window: 5 * hour, at: now),
         ], week: week, projects: [("billing-api", 620_000), ("docs-site", 540_000), ("mobile-app", 430_000)].map { ProjectTokens(name: $0.0, output: $0.1) }, active: [.claude, .codex])
+    }
+
+    /// What happened while nobody was there.
+    static func busy(now: Millis = Date().timeIntervalSince1970 * 1000) -> Snapshot {
+        var s = snapshot(.wave, now: now)
+        s.sessions += [("mobile-app", 1.0), ("docs", 2)].map { Session(id: $0.0, provider: .codex, project: $0.0, state: .finished, detail: "Finished", since: now - $0.1 * minute, last: now, place: .codexApp, took: 12 * minute) }
+        return s
     }
 
     /// Saves pictures of the icon, every mood and every page. Used to check the drawings and to build the app icon.

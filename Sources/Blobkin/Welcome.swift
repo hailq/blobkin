@@ -1,10 +1,12 @@
 import BlobkinCore
 import SwiftUI
 
-/// The first run: meet Pip, look for Claude Code and Codex, choose how Pip may call you.
+/// The first run: meet Pip, look for Claude Code and Codex, let Pip out on the desktop, choose how Pip may call you.
 /// Nothing is switched on here without a click, and closing the window half way keeps the place.
 struct Welcome: View {
-    static let steps = 3
+    /// 4 meant "over" up to 0.12, so it stays free.
+    static let steps = [1, 2, 3, 5], done = 6
+    static func over(_ step: Int) -> Bool { step == 4 || step >= done }
 
     @ObservedObject var store: Store
     @Binding var step: Int
@@ -13,6 +15,8 @@ struct Welcome: View {
     @AppStorage(Key.quiet) private var quiet = false
     @AppStorage(Key.notify) private var notify = false
     @AppStorage(Key.pet) private var pet = false
+    @AppStorage(Key.drags) private var drags = 0
+    @AppStorage(Key.askedPet) private var askedPet = false
     @AppStorage(Key.askedNotify) private var askedNotify = false
     @AppStorage(Key.askedHelper) private var askedHelper = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,6 +26,9 @@ struct Welcome: View {
         switch step {
         case 1: return (.wave, "Hi! I’m new here.", "I’ll watch your AI sessions, so you don’t have to.")
         case 2: return (.focus, "May I peek?", "I look for Claude Code and Codex on this Mac.")
+        case 3:
+            if !pet { return (.happy, "May I come out?", "I can live on your desktop, too.") }
+            return drags >= Key.knowsShaking ? (.cheer, "You’ve got it!", "That’s how you get me out of the way.") : (.happy, "I’m out here!", "Now shake the pointer over me.")
         default: return (.cheer, "All set!", "I live up in your menu bar. Click me any time.")
         }
     }
@@ -35,6 +42,7 @@ struct Welcome: View {
                     Canvas { g, s in Blob(friend: friend, mood: mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, in: CGRect(origin: .zero, size: s)) }
                 }
                 .frame(width: 168, height: 160).padding(.top, 8).accessibilityHidden(true)
+                .opacity(step == 3 && pet ? 0 : 1) // it is on the desktop now
             }
             .frame(height: 176).clipped()
             VStack(spacing: 3) {
@@ -47,6 +55,7 @@ struct Welcome: View {
                     switch step {
                     case 1: meet
                     case 2: peek
+                    case 3: out
                     default: call
                     }
                 }
@@ -56,9 +65,9 @@ struct Welcome: View {
             VStack(spacing: 10) {
                 buttons
                 HStack(spacing: 6) {
-                    ForEach(1...Self.steps, id: \.self) { i in Capsule().fill(i == step ? Look.hot : Look.line).frame(width: i == step ? 22 : 8, height: 8) }
+                    ForEach(Self.steps, id: \.self) { i in Capsule().fill(i == step ? Look.hot : Look.line).frame(width: i == step ? 22 : 8, height: 8) }
                 }
-                .accessibilityElement().accessibilityLabel("Step \(step) of \(Self.steps)")
+                .accessibilityElement().accessibilityLabel("Step \((Self.steps.firstIndex(of: step) ?? 0) + 1) of \(Self.steps.count)")
             }
             .padding(.horizontal, 16).padding(.bottom, 14)
         }
@@ -90,13 +99,25 @@ struct Welcome: View {
         }
     }
 
+    @ViewBuilder private var out: some View {
+        VStack(spacing: 8) {
+            if pet {
+                tile("Shake the pointer over me", "I hop to a better place. Twice, and I hide at the side of the screen.", drags >= Key.knowsShaking ? Look.mint : Look.butter, done: drags >= Key.knowsShaking)
+                tile("Drag me", "Carry me anywhere. At the left or right side I hide and only look out.", Look.tile)
+                tile("Click me", "I tell you what’s going on. A right-click has cookies and a focus timer.", Look.tile)
+            } else {
+                tile("I tell you right away", "When a session has a question or is finished, I say so.", Look.mint)
+                tile("Your windows come first", "Am I in your way? Shake the pointer over me, and I hop aside.", Look.butter)
+            }
+        }
+    }
+
     private var call: some View {
         VStack(alignment: .leading, spacing: 12) {
             Switch("Notifications", store.notificationsBlocked ? "Turned off in \(macSettings), Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
             Switch("Open at login", "I’m there when your Mac starts", loginSwitch($login))
             if store.updates.possible { Switch("Updates", "I look for a new version once a day", Binding(get: { store.updates.on }, set: { store.updates.on = $0 })) }
-            Switch("Desktop pet", "I can also sit on your desktop", $pet)
             CityPicker(sky: store.sky)
         }
     }
@@ -113,13 +134,21 @@ struct Welcome: View {
                     Wide("Add the helper", hot: true) { store.setHelper(true); if store.helperOn == true { askedHelper = true } }
                 }
             } else { Wide("Next", hot: true) { step = 3 } }
-        default: Wide("Let’s go", hot: true) { askedNotify = true; UserDefaults.standard.set(true, forKey: Key.askedUpdates); step = Self.steps + 1 }
+        case 3:
+            if pet { Wide("Next", hot: true) { askedPet = true; step = 5 } }
+            else {
+                HStack(spacing: 8) {
+                    Wide("Stay inside") { askedPet = true; step = 5 }
+                    Wide("Come out!", hot: true) { pet = true }
+                }
+            }
+        default: Wide("Let’s go", hot: true) { askedNotify = true; UserDefaults.standard.set(true, forKey: Key.askedUpdates); step = Self.done }
         }
     }
 
-    private func tile(_ title: String, _ text: String, _ color: Color) -> some View {
+    private func tile(_ title: String, _ text: String, _ color: Color, done: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.pip(13, .semibold))
+            HStack(spacing: 5) { Text(title).font(.pip(13, .semibold)); if done { Image(systemName: "checkmark.circle.fill").accessibilityLabel("done") } }
             Text(text).font(.pip(12)).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 10)

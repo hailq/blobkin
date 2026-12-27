@@ -470,4 +470,54 @@ final class BlobkinCoreTests: XCTestCase {
         t.know(finished: ["c"], low: "out")
         XCTAssertNil(t.next(finished: ["c"], low: "out"))
     }
+
+    func testHowLongItTook() throws {
+        // From the logs.
+        var e = engine()
+        let ask: JSON = ["type": "user", "sessionId": "s1", "timestamp": stamp(t0), "cwd": "/x/storefront", "message": ["content": "hi"]]
+        try append("claude/projects/a/s1.jsonl", [ask, reply(t0 + 12 * minute, id: "m1", output: 1, stop: "end_turn")])
+        var s = try XCTUnwrap(e.collect(now: t0 + 13 * minute).sessions.first)
+        XCTAssertEqual(s.took, 12 * minute); XCTAssertEqual(s.doneWords, "is finished! It took 12 min.")
+        s.took = 20_000; XCTAssertEqual(s.doneWords, "is finished!")
+        s.took = nil; XCTAssertEqual(s.doneWords, "is finished!")
+        s.took = 65 * minute; XCTAssertEqual(s.doneWords, "is finished! It took 1 h 5 min.")
+        // From the helper: a second message in between belongs to the same work, a new one starts again.
+        let t = Tracker()
+        func took(_ all: [JSON]) -> Millis? { all.forEach(t.apply); return t.list(now: t0 + hour).first?.took }
+        XCTAssertNil(took([event(t0, "Stop")])) // the start was not seen
+        XCTAssertNil(took([event(t0 + minute, "UserPromptSubmit"), event(t0 + 2 * minute, "UserPromptSubmit")]))
+        XCTAssertEqual(took([event(t0 + 6 * minute, "Stop")]), 5 * minute)
+        XCTAssertNil(took([event(t0 + 20 * minute, "UserPromptSubmit")]))
+        XCTAssertEqual(took([event(t0 + 23 * minute, "Stop")]), 3 * minute)
+        // Codex writes both ends down.
+        e = engine()
+        func codex(_ at: Millis, _ type: String) -> JSON { ["timestamp": stamp(at), "type": "event_msg", "payload": ["type": type]] }
+        try append("codex/sessions/c.jsonl", [codex(t0, "task_started"), codex(t0 + 4 * minute, "task_complete")])
+        XCTAssertEqual(e.collect(now: t0 + 13 * minute).sessions.first { $0.provider == .codex }?.took, 4 * minute)
+    }
+    func testAbsence() {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        var a = Absence()
+        XCTAssertNil(a.look(idle: 3, at: t)); XCTAssertNil(a.look(idle: 200, at: t)); XCTAssertNil(a.look(idle: 2, at: t + 5))
+        XCTAssertNil(a.look(idle: 400, at: t + 400)); XCTAssertNil(a.look(idle: 800, at: t + 800))
+        XCTAssertEqual(a.look(idle: 1, at: t + 900), t) // since the last key, and only once
+        XCTAssertNil(a.look(idle: 1, at: t + 901))
+        a.leave(at: t); a.leave(at: t + 50); XCTAssertEqual(a.look(idle: 5, at: t + 3600), t) // slept
+        a.leave(at: t); XCTAssertNil(a.look(idle: 5, at: t + 60)); XCTAssertNil(a.since) // only a nap
+        XCTAssertEqual([(1, 0), (0, 1), (0, 0), (2, 1), (1, 1), (3, 0), (0, 2)].map { Absence.words(finished: $0.0, asking: $0.1) },
+                       [nil, nil, nil, "2 are finished, 1 has a question.", "1 is finished, 1 has a question.", "3 are finished.", "2 have questions."])
+    }
+
+    func testDoorway() throws {
+        let id = "f4571f99-c594-44ae-a616-4ec8dcad6ae2", folder = home.appendingPathComponent("records/a/b")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func write(_ own: String, _ cli: String, _ at: Double) throws { try JSONSerialization.data(withJSONObject: ["sessionId": own, "cliSessionId": cli, "lastActivityAt": at]).write(to: folder.appendingPathComponent("local_\(at).json")) }
+        try write("local_old", id, 1); try write("local_new", id, 2); try write("local_other", "x", 3); try write("local_bad&q=1", id, 4)
+        func link(_ id: String, _ p: Session.Place?) -> String? {
+            Doorway.link(Session(id: id, provider: .claude, project: "p", state: .finished, detail: "", since: t0, last: t0, place: p), records: home.path + "/records")?.absoluteString
+        }
+        XCTAssertEqual(link(id, .claudeApp), "claude://code/continue?session=local_new")
+        XCTAssertEqual(link(id, .codexApp), "codex://threads/" + id)
+        XCTAssertNil(link("unknown", .claudeApp)); XCTAssertNil(link("/some/log.jsonl", .codexApp)); XCTAssertNil(link(id, .terminal)); XCTAssertNil(link(id, nil))
+    }
 }

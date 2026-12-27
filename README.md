@@ -20,7 +20,7 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
 - Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week. Claude is pink, Codex violet.
 - Outfits: blob, cat or robot, five colors, a name, and hats that arrive with the days you spend together, never with tokens.
 - Weather and air quality, if you pick a city. The scenery follows the real numbers: clouds make it gray, damp air misty, heat orange, frost pale, dirty air brownish, and the wind pushes clouds, rain and leaves. Pip dresses to match: umbrella, scarf, sunglasses, or a mask when the air is unhealthy (US index above 150).
-- Desktop pet, if you switch it on: drag it, or right-click for its menu. It tells you when a session needs you.
+- Desktop pet, if you let it out: drag it, or right-click for its menu. It tells you when a session needs you or is finished, how long that took, and takes you to that very session in the Claude and Codex apps. After a break it sums up what happened.
   - Click it, and it tells the most useful thing right now: a question, something finished, few cookies left, who is busy, or the weather. Keep clicking for the rest.
   - Double-click it to open the window next to it.
   - Head, tummy, face and hat each get their own reaction, and the blob, the cat and the robot react in their own way.

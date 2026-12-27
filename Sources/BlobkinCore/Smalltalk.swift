@@ -24,7 +24,7 @@ public enum Smalltalk {
         let busy = s.sessions.filter { $0.state == .working }.sorted { $0.since < $1.since }
         var out = asking.map { Fact(title: $0.name, text: $0.detail, offer: .show, session: $0) }
         if let focus { out.append(Fact(title: "Focusing", text: "\(focus) min left")) }
-        out += done.map { Fact(title: $0.name, text: "is finished!", offer: .show, session: $0) }
+        out += done.map { Fact(title: $0.name, text: $0.doneWords, offer: .show, session: $0) }
 
         let jars = s.active.compactMap { p in s.jar(p, at: now).map { (left: $0.left(at: now), fact: cookies(p, $0, now, clock)) } }.sorted { $0.left < $1.left }
         out += jars.filter { $0.left < 20 }.map(\.fact)

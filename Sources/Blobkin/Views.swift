@@ -47,7 +47,7 @@ struct BlobkinWindow: View {
     static let size = CGSize(width: 340, height: 560)
 
     var body: some View {
-        Group { if welcome <= Welcome.steps && !store.isDemo { Welcome(store: store, step: $welcome) } else { pages } }
+        Group { if !Welcome.over(welcome) && !store.isDemo { Welcome(store: store, step: $welcome) } else { pages } }
             .foregroundStyle(Look.ink)
             .background(Look.card)
             .frame(width: Self.size.width, height: Self.size.height)
@@ -174,6 +174,8 @@ struct Home: View {
     @AppStorage(Key.askedNotify) private var asked = false
     @AppStorage(Key.askedHelper) private var askedHelper = false
     @AppStorage(Key.askedUpdates) private var askedUpdates = false
+    @AppStorage(Key.askedPet) private var askedPet = false
+    @AppStorage(Key.pet) private var pet = false
 
     var body: some View {
         ScrollView {
@@ -219,6 +221,16 @@ struct Home: View {
                             HStack {
                                 Pill("Yes, please", hot: true) { askedUpdates = true; store.updates.on = true }
                                 Pill("No, thanks") { askedUpdates = true }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
+                    } else if !pet, !askedPet, UserDefaults.standard.object(forKey: Key.petX) == nil {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("May I come out on your desktop?").font(.pip(13, .semibold)).fixedSize(horizontal: false, vertical: true)
+                            Text("I’ll tell you right away when a session needs you or is finished. Shake the pointer over me, and I hop out of the way.").font(.pip(12)).fixedSize(horizontal: false, vertical: true)
+                            HStack {
+                                Pill("Come out!", hot: true) { askedPet = true; pet = true }
+                                Pill("Stay inside") { askedPet = true }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))

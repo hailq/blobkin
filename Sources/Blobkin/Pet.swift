@@ -53,7 +53,9 @@ final class Pet: NSObject {
     private var shake = Shake(), lastPoint: CGPoint?, shooed = Date.distantPast, travelling = false
     /// Where Pip hides. It looks out unless something needs you, and `peeks` is how it stands right now.
     private(set) var edge = Shoo.Edge(rawValue: UserDefaults.standard.string(forKey: Key.petEdge) ?? "") { didSet { UserDefaults.standard.set(edge?.rawValue, forKey: Key.petEdge) } }
-    private var tidings = Tidings()
+    private var tidings = Tidings(), absence = Absence(), told = Set<String>()
+    /// Where the window is, so Pip can hop out of it when it is let out.
+    var doorway: () -> CGRect? = { nil }
     private(set) var peeks = false
     /// Which way Pip leans in the picture: behind the edge, or held against it.
     private var tilt: Shoo.Edge?
@@ -74,12 +76,14 @@ final class Pet: NSObject {
         let c = NotificationCenter.default
         c.addObserver(self, selector: #selector(changed), name: .NSProcessInfoPowerStateDidChange, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changed), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(slept), name: NSWorkspace.willSleepNotification, object: nil)
         c.addObserver(self, selector: #selector(changed), name: UserDefaults.didChangeNotification, object: nil)
         c.addObserver(self, selector: #selector(screens), name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
     /// Which picture is on screen this moment, for tests.
     var frame: String { "\(seen ? "seen" : "covered") \(view?.current ?? -1)/\(view?.pictures.count ?? 0)" }
-    var saying: String? { bubble?.isVisible == true ? said.map { [$0.title, $0.text, $0.button.map { "[\($0)]" }].compactMap { $0 }.joined(separator: " | ") } : nil }
+    var saying: String? { bubble?.isVisible == true ? said.map { [$0.title, $0.text, $0.button.map { "[\($0)]" }, $0.also.map { "[\($0)]" }].compactMap { $0 }.joined(separator: " | ") } : nil }
+    var twoButtons: Bool { said?.also != nil }
     /// The picture itself, for tests.
     var portrait: CGImage? { view?.pictures.last }
     var live: CGImage? { view?.live }
@@ -101,6 +105,7 @@ final class Pet: NSObject {
             return
         }
         if body == nil { show() }
+        welcomeBack()
         tell()
         if wantsPeek != peeks { settle() } else { paint() }
         let hungry = store.mood == .hungry
@@ -108,6 +113,27 @@ final class Pet: NSObject {
         wasHungry = hungry
         greet()
         speak()
+    }
+
+    /// Seconds since the last key or movement. Tests decide it themselves.
+    static var pretendIdle = 0.0
+    private static var idle: Double { testing ? pretendIdle : CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) }
+    private static var locked: Bool { !testing && (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
+    @objc private func slept() { absence.leave(at: Date()) }
+
+    /// Back at the Mac after a while: everything in one sentence, not one bubble after another.
+    private func welcomeBack() {
+        if Self.locked { absence.leave(at: Date()); return }
+        guard let left = absence.look(idle: Self.idle, at: Date()), !UserDefaults.standard.bool(forKey: Key.quiet), store.focus.timer == nil, store.focus.finished == nil else { return }
+        let done = store.visible.filter { $0.state == .finished && $0.since > left.timeIntervalSince1970 * 1000 }
+        guard let words = Absence.words(finished: done.count, asking: store.waiting) else { return }
+        told.formUnion(done.map(Store.key))
+        if edge != nil { tidings.know(finished: done.map(Store.key)) }
+        say(Say(title: "Welcome back!", text: words, button: "Open Blobkin"), for: 12)
+    }
+    private func finished(_ d: Session) -> Say {
+        let there = store.app(for: d) != nil
+        return Say(title: d.name, text: d.doneWords, button: there ? "Show me" : "Got it", also: there ? "Got it" : nil, session: d)
     }
 
     /// While Pip hides, news shows up in a bubble next to it for a moment. Pip stays where it is.
@@ -122,10 +148,10 @@ final class Pet: NSObject {
         }
         guard talk == nil, peeks, !travelling, !carried else { return }
         // Nobody is there to hear it: later, then.
-        let here = Self.testing || CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < 60
+        let here = Self.idle < Absence.back
         guard calm, here, let next = tidings.next(finished: done.map(Store.key), low: store.lowWords) else { return }
         switch next {
-        case .finished(let k): guard let d = done.first(where: { Store.key($0) == k }) else { return }; say(Say(title: d.name, text: "is finished!", button: "Got it", session: d), for: 8)
+        case .finished(let k): guard let d = done.first(where: { Store.key($0) == k }) else { return }; say(finished(d), for: 8)
         case .low(let words): say(Say(text: "Psst. \(words)"), for: 8)
         }
     }
@@ -134,7 +160,7 @@ final class Pet: NSObject {
     private func greet() {
         let u = UserDefaults.standard
         guard let day = Together.special, store.snapshot != nil, question == nil, talk == nil, !peeks, store.focus.timer == nil, !u.bool(forKey: Key.quiet),
-              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < 60 || option("--date") != nil else { return }
+              Self.idle < Absence.back || option("--date") != nil else { return }
         let mark = "\(day) \(Calendar.current.component(.year, from: Together.today))"
         guard u.string(forKey: Key.greeted) != mark else { return }
         u.set(mark, forKey: Key.greeted)
@@ -161,12 +187,25 @@ final class Pet: NSObject {
         NotificationCenter.default.addObserver(self, selector: #selector(covered), name: NSWindow.didChangeOcclusionStateNotification, object: p)
         p.orderFrontRegardless()
         body = p
+        if let door = doorway(), !peeks { comeOut(of: door) }
         // The mouse over other apps, and over Blobkin's own windows. Neither needs a permission.
-        if !Self.testing { mouse = [NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in MainActor.assumeIsolated { self?.aim() } },
-                 NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in MainActor.assumeIsolated { self?.aim() }; return e }].compactMap { $0 } }
+        if !Self.testing { mouse = [NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in MainActor.assumeIsolated { self?.stir() } },
+                 NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in MainActor.assumeIsolated { self?.stir() }; return e }].compactMap { $0 } }
         aim()
     }
     private var mouse: [Any] = []
+    private func stir() { if absence.since != nil { changed() }; aim() }
+
+    /// Let out for the first time: hops from the window to its place and tells how to get rid of it again.
+    private func comeOut(of door: CGRect) {
+        guard let b = body else { return }
+        let home = b.frame.origin, area = stage(b).area, size = Self.size
+        // From the side of the window that is nearer to its place.
+        let start = Self.testing ? CGPoint(x: area.minX + 60, y: area.maxY - 300) : Self.onScreen(CGPoint(x: home.x > door.midX ? door.maxX - 20 : door.minX - size.width + 20, y: door.minY + 60), [area])
+        let knows = UserDefaults.standard.integer(forKey: Key.drags) >= Key.knowsShaking
+        if lively { b.setFrameOrigin(start) }
+        go(home) { [weak self] in self?.say(knows ? Say(text: "Here I am!") : Say(title: "Here I am!", text: "Now shake the pointer over me."), for: knows ? 3 : 12) }
+    }
 
     /// Only Pip itself takes clicks. Everything around it, like the room for hats, belongs to the window behind.
     func aim(_ at: CGPoint = NSEvent.mouseLocation, now: Date = Date()) {
@@ -204,7 +243,7 @@ final class Pet: NSObject {
     struct Say: Equatable {
         var title: String? = nil
         var text: String
-        var button: String? = nil
+        var button: String? = nil, also: String? = nil
         var session: Session? = nil
     }
 
@@ -216,9 +255,7 @@ final class Pet: NSObject {
         if store.focus.timer != nil || peeks { return nil }
         if let t = store.focus.finished { return Say(title: Focus.doneTitle, text: Focus.done(t), button: "Got it") }
         // Quiet mode keeps only the questions.
-        if !UserDefaults.standard.bool(forKey: Key.quiet), store.mood == .cheer, let d = store.visible.first(where: { $0.state == .finished }) {
-            return Say(title: d.name, text: "is finished!", button: "Got it", session: d)
-        }
+        if !UserDefaults.standard.bool(forKey: Key.quiet), store.mood == .cheer, let d = store.visible.first(where: { $0.state == .finished && !told.contains(Store.key($0)) }) { return finished(d) }
         if !UserDefaults.standard.bool(forKey: Key.quiet), let v = store.updates.ready, !store.updates.told { return Say(title: "I can learn new tricks!", text: "Blobkin \(v) is here.", button: "What’s new?") }
         return nil
     }
@@ -227,11 +264,11 @@ final class Pet: NSObject {
         guard body != nil else { return }
         guard !travelling, let w = words else { bubble?.orderOut(nil); bubble = nil; said = nil; return }
         if w != said || bubble == nil {
-            let view = NSHostingView(rootView: Bubble(say: w) { [weak self] in
+            let view = NSHostingView(rootView: Bubble(say: w) { [weak self] pressed in
                 guard let self else { return }
                 self.quiet()
-                guard let s = w.session else { if w.button == "Got it" { store.focus.putAway() } else if w.button == "What’s new?" { store.updates.check() } else { self.openWindow() }; return }
-                if w.button == "Show me" { store.show(s) } else { store.dismiss(s) }
+                guard let s = w.session else { if pressed == "Got it" { store.focus.putAway() } else if pressed == "What’s new?" { store.updates.check() } else { self.openWindow() }; return }
+                if pressed == "Show me" { store.show(s) } else { store.dismiss(s) }
             })
             let p = bubble ?? Self.panel(.zero)
             p.contentView = view; p.acceptsMouseMovedEvents = true
@@ -375,7 +412,7 @@ final class Pet: NSObject {
 
     /// Shaken: to a better corner first, and behind the edge when that was not enough.
     private func shoo(now: Date) {
-        UserDefaults.standard.set(9, forKey: Key.drags) // knows the trick already
+        UserDefaults.standard.set(Key.knowsShaking, forKey: Key.drags) // knows the trick already
         if now.timeIntervalSince(shooed) < 15, tuck() { return }
         shooed = now
         moveOver()
@@ -708,7 +745,7 @@ final class PetView: NSView {
 }
 
 private struct Bubble: View {
-    var say: Pet.Say, act: () -> Void
+    var say: Pet.Say, act: (String) -> Void
     /// As wide as the words, up to where they go on in the next line.
     private var width: CGFloat {
         let plain = NSFont.systemFont(ofSize: 13), font = plain.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 13) } ?? plain
@@ -721,7 +758,7 @@ private struct Bubble: View {
                 Text(say.text).font(.pip(13)).lineLimit(3).frame(width: width).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.center)
-            if let b = say.button { Pill(b, hot: b == "Show me", action: act) }
+            if say.button != nil { HStack(spacing: 6) { ForEach([say.button, say.also].compactMap { $0 }, id: \.self) { b in Pill(b, hot: b == "Show me") { act(b) } } } }
         }
         .foregroundStyle(Look.ink).padding(.horizontal, 14).padding(.vertical, 10)
         .frame(maxWidth: 240).fixedSize()

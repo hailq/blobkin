@@ -32,6 +32,7 @@ public struct Tidings: Sendable {
     public init() {}
     /// Everything here is known already, for example because Pip stood there and said it.
     public mutating func know(finished: [String], low: String?) { heard = (heard ?? []).union(finished); self.low = low }
+    public mutating func know(finished: [String]) { know(finished: finished, low: low) }
     /// The next news, or nil. What was finished before the first call is old news.
     public mutating func next(finished: [String], low: String?) -> News? {
         guard let known = heard else { heard = Set(finished); return next(finished: finished, low: low) }
