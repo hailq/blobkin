@@ -5,18 +5,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>Blobkin</title>
         <sparkle:bundleIdentifier>io.github.hailq.blobkin</sparkle:bundleIdentifier>
         <item>
-            <title>0.12</title>
-            <pubDate>Mon, 28 Dec 2026 01:45:29 +0700</pubDate>
+            <title>0.13</title>
+            <pubDate>Mon, 28 Dec 2026 02:23:34 +0700</pubDate>
             <link>https://hailq.github.io/blobkin/</link>
-            <sparkle:version>32</sparkle:version>
-            <sparkle:shortVersionString>0.12</sparkle:shortVersionString>
+            <sparkle:version>35</sparkle:version>
+            <sparkle:shortVersionString>0.13</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **Pip tells you more while it hides.** Behind the edge of the screen, it now also says when a session is finished or cookies run low. Only the bubble shows up for a moment, and Pip stays where it is.
+            <description sparkle:format="markdown"><![CDATA[- **Meet Pip.** The first run now lets Pip hop out onto your desktop and shows its best tricks. Is it still inside? It asks once on the Home page.
+- **Finished, and then?** The bubble now says how long the work took, and "Show me" opens that very session in the Claude or Codex app. For sessions in a terminal it opens the terminal.
+- **Welcome back.** After five minutes or more away, Pip sums up what happened in one sentence.
 ]]></description>
-            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.12/Blobkin-0.12.dmg" length="3215800" type="application/octet-stream" sparkle:edSignature="jlOVf3lIlTRuiD4tSpzyvj16ye8m1jreBlLBp+7pULYWIa7lxOd3nQzS/GVR+lgV4IxgJOzluHN9x5FR2RKhDA=="></enclosure>
+            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.13/Blobkin-0.13.dmg" length="3281433" type="application/octet-stream" sparkle:edSignature="8fK6Vxsz1L+8elyY2L2iUOxaif7+HL9mKjf35oXwS5RDVLHR6Hq0VvtenLmtYyhZzE8qMhQMg5L8DB5Mw0NxBg=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: wuSVwue+MvVut28L8zGxUk8OhVYLUYdkLthexGh5DlgNROwlO2uo26/E3c1KG+aWpdd62GAsjeZYODFR+dEZDQ==
-length: 1455
+edSignature: J1Vg1AyLkofINJ7/Yg2PNrAOdrR08VKUIOoQbY26laFhE7pjhk3rcxLLQus6ipHkmWE2wf7YbTArP2ME9suiCw==
+length: 1682
 -->
