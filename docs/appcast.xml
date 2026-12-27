@@ -5,19 +5,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>Blobkin</title>
         <sparkle:bundleIdentifier>io.github.hailq.blobkin</sparkle:bundleIdentifier>
         <item>
-            <title>0.10</title>
-            <pubDate>Mon, 28 Dec 2026 00:37:57 +0700</pubDate>
+            <title>0.11</title>
+            <pubDate>Mon, 28 Dec 2026 01:23:46 +0700</pubDate>
             <link>https://hailq.github.io/blobkin/</link>
-            <sparkle:version>26</sparkle:version>
-            <sparkle:shortVersionString>0.10</sparkle:shortVersionString>
+            <sparkle:version>29</sparkle:version>
+            <sparkle:shortVersionString>0.11</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **Feed Pip.** Right-click the desktop pet, choose "Give a Cookie" and drag the cookie to its mouth, or just click it. After three it is full for a while. These cookies are only for fun and never change your limits.
-- **Fewer accidental clicks.** Only Pip itself reacts now, not the empty space around it, and its bubble sits closer to its head.
+            <description sparkle:format="markdown"><![CDATA[- **Pip in your way?** Shake the pointer over the desktop pet, and it hops to a better corner. "Move Over" in its right-click menu does the same.
+- **Hide and peek:** drag Pip to the left or right edge of the screen, or shake it twice. It hides there and only looks out, until you click it, drag it out, or a session has a question.
+- Pip now hops, lands softly, and swings a little while you carry it.
 ]]></description>
-            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.10/Blobkin-0.10.dmg" length="3127261" type="application/octet-stream" sparkle:edSignature="k1wGL9IO1NuozwS4k301K+EhzySRbycbu0ze5T0FDzx4CqMSlROJ44wKDwtou/RSpSu3EL/VUtJ7S5y6qJ0oCQ=="></enclosure>
+            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.11/Blobkin-0.11.dmg" length="3201491" type="application/octet-stream" sparkle:edSignature="cUYZ6GPM9m+/3m6Jrb1axOAQjRuyk7Rsgg9Rv8xx1JzNcXy1UaJM1CGJF+HO1yZPYku4BmMIXFEDVro4Pa5WDQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: Eb/6O7jM7TRv4BgOguDfrNV1jIN9Te/34F8qAEF2XOEXn4imxe9QDhoOYjlk9jJ8rjfK/XsqKmLfxUJt3uPNDw==
-length: 1600
+edSignature: dfOx7q3S3bp8gvXFyqKCC3fzl5Upgy2kwf0KUTuxKK5mcA/KItUjFQNkL17V47v5Z0yhYQ3eBGgL8+qx8hDwBw==
+length: 1656
 -->
