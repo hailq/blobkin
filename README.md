@@ -1,12 +1,34 @@
+<div align="center">
+
+<img src="docs/icon.png" width="88" alt="">
+
 # Blobkin
 
-A small menu bar friend for the Mac that watches your Claude Code and Codex sessions. Blobkin is the app, and Pip is the blob who lives in it, until you pick another name or turn it into a cat or a robot.
+**A small Mac friend that works out while your AI works.**
+
+It watches Claude Code and Codex, waves when they need you, and shows your limits as cookies.
+
+[**Download for Mac**](https://github.com/hailq/blobkin/releases/latest) · [Website](https://hailq.github.io/blobkin/) · [What it reads](#what-it-reads-and-what-it-doesnt)
+
+Free and open source, for macOS 12 or newer, on Apple silicon and Intel
+
+<img src="docs/pip.webp" width="900" alt="Pip, a mint green blob, next to a coding session. Pip lifts weights while files are edited, runs on a treadmill while commands run, rides a bike during a search, waves when there is a question, cheers when it is done, and then plays with a yo-yo.">
+
+</div>
+
+## Why Pip
+
+- **You can look away.** Pip waves when a session has a question and cheers when one is done. "Show me" opens that very session in the Claude or Codex app.
+- **Your limits are cookies.** Ten cookies are your 5-hour limit, a bar is your week, and Pip says when they come back.
+- **It never rewards burning tokens.** Pip gets stronger from long sessions, hats come with the days you spend together, and there are no streaks.
+- **It gets out of the way.** Shake the pointer over Pip and it hops aside. Drag it to the edge of the screen, and it only peeks out.
+- **Nothing about your sessions leaves your Mac.** No account, no server, no tracking. The app is native and signed, and the download is about 4 MB.
 
 ![Blobkin as a blob, a cat and a robot, in sun, rain and snow](docs/blobkin.png)
 
 ## Install
 
-1. Download the `.dmg` from the [latest release](https://github.com/hailq/blobkin/releases/latest). It needs macOS 12 or newer and works on Apple silicon and Intel.
+1. Download the `.dmg` from the [latest release](https://github.com/hailq/blobkin/releases/latest).
 2. Open it and drag Blobkin into Applications.
 3. Start Blobkin and look for the blob in the menu bar.
 
@@ -14,7 +36,10 @@ It is signed and checked by Apple. If you allow it, Blobkin tells you when there
 
 To remove it, first switch off the Claude helper in Settings, then delete the app.
 
-## What it does
+## Everything Pip can do
+
+<details>
+<summary>Moods, desktop pet, workouts, weather, stickers, focus timer and more</summary>
 
 - Pip's face shows what is going on: calm, working, needs you, finished, low on cookies, out of cookies.
 - Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week. Claude is pink, Codex violet.
@@ -36,6 +61,10 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
 - It can send a notification when a session needs you.
 - The first time, Pip says hello: a name and a color, then the Claude helper, notifications and opening at login. Nothing is on until you click it.
 
+</details>
+
+## What it reads, and what it doesn't
+
 Blobkin works with files on this Mac. It has no account and no server. It goes online for two things, and only after you say so.
 
 - **Weather and air quality**, once you pick a city: [Open-Meteo](https://open-meteo.com) gets the name you type and then the city's position, rounded to about 1 km. Its air quality data comes from the Copernicus Atmosphere Monitoring Service (CAMS).
@@ -43,7 +72,8 @@ Blobkin works with files on this Mac. It has no account and no server. It goes o
 
 Nothing about your sessions ever leaves the Mac.
 
-## The Claude helper
+<details>
+<summary>The Claude helper: what it adds to Claude Code's settings</summary>
 
 Claude Code's own logs do not say when it is waiting for an answer, so Blobkin offers a small helper. It is added only after "Yes, please", or with the switch in Settings, and the same switch takes it out again.
 
@@ -53,57 +83,16 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
 - It is a separate copy, so Claude Code is not affected when Blobkin is moved or deleted. Switch it off before deleting Blobkin to remove everything.
 - Claude's limits need a session in the terminal now and then. The desktop app does not report them, so Blobkin estimates from your tokens in between.
 
-## Website
+</details>
 
-The website is one page, `docs/index.html`, made for GitHub Pages. It has no build step and no trackers, and loads nothing from other sites. After a release, update the version in its two download links and in the line under the download button.
+## Take part
 
-## Build and try
+Ideas, bugs and drawings are welcome. [Tell Pip what you think](https://github.com/hailq/blobkin/issues/new/choose), or read [CONTRIBUTING.md](CONTRIBUTING.md) to build it yourself.
 
-    scripts/build-app.sh && open build/Blobkin.app
-    swift test
-    swift run Blobkin --demo wave     # made-up data: happy, focus, wave, cheer, hungry, nap
-    defaults delete io.github.hailq.blobkin   # start over with the first run (quit Blobkin before)
-    swift run Blobkin --demo cheer --weather snow --air 160 --days 30 -hat wizard -friend cat -pet YES   # weather: sun, cloud, fog, rain, storm, snow, also rain-night; plus --feels 36 --humidity 90 --cover 60 --wind 45 --strength 1
-    swift run Blobkin --demo wave -pet YES --watch-pet   # does the desktop pet move and answer a click?
-    swift run Blobkin --demo hungry -pet YES --focus 0.1   # a focus timer with 6 seconds left
-    swift run Blobkin --demo happy -pet YES --date 2026-10-31   # pretend it is Halloween; --days 366 is the first birthday
-    swift run Blobkin --demo wave -pet YES --selfie pet.png --boop 75,105/75,25/75,55,2   # click the pet's head and tummy, double-click its face, and print what it says
-    swift run Blobkin --dump          # what Blobkin sees, as JSON
-
-## Updates
-
-[Sparkle](https://sparkle-project.org) looks for new versions and installs them. It accepts only an update list and a download signed with the "blobkin" key, which lives in the keychain of the Mac that makes the releases. The public half is in `scripts/build-app.sh`.
-
-Keep a backup of that key in a safe place, never in this repository. This writes it to a file, to move into a password manager and then delete:
-
-    .build/artifacts/sparkle/Sparkle/bin/generate_keys --account blobkin -x blobkin-update-key
-
-## Release for other people
-
-1. Write what is new in `notes/<version>.md`. People see it before they update. Commit it.
-2. Run the script below. It also writes the signed list, `docs/appcast.xml`.
-3. Publish the installer as a GitHub release named `v<version>`.
-4. Commit and push `docs/appcast.xml`. From then on installed copies find the new version.
-
-    scripts/release.sh 0.6 --no-send   # build and sign build/Blobkin-0.6.dmg, to try it
-    scripts/release.sh 0.6             # the same, then have Apple check it (notarization)
-
-It needs a "Developer ID Application" certificate in the keychain and one sign-in for Apple's notary service, explained at the top of the script. The name on the certificate is what people see as the developer.
-
-## Where the data comes from
-
-| What | Source |
-| --- | --- |
-| Sessions, tokens | `~/.claude/projects` and `~/.codex/sessions`, last three weeks |
-| Codex limits | the same Codex files |
-| Questions and Claude limits | `~/Library/Application Support/Blobkin` (Blobkin's helper), or `~/.ai-cockpit` on a Mac with AI Cockpit |
-
-Open-Meteo is free for non-commercial use only. A paid version of Blobkin would need their paid plan.
-
-`Sources/BlobkinCore` reads the data and adds or removes the helper. `Sources/BlobkinNotes` and `Sources/blobkin-helper` are the helper itself. `Sources/Blobkin` is the drawing, the window and the menu bar.
-
-Blobkin is an independent project. It is not made or endorsed by Anthropic, OpenAI or Open-Meteo. Claude and Codex are names of their owners' products.
+If Pip makes you smile, a star helps other people find it.
 
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+Blobkin is an independent project. It is not made or endorsed by Anthropic, OpenAI or Open-Meteo. Claude and Codex are names of their owners' products.

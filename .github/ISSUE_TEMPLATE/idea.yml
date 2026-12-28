@@ -1,0 +1,14 @@
+name: I have an idea
+description: Something Pip could do, wear or say
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would be nice?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When would it help you, or make you smile?

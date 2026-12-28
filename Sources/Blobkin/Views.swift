@@ -502,6 +502,7 @@ struct Settings: View {
                 Spacer()
                 Pill("Quit Blobkin") { NSApp.terminate(nil) }
             }
+            Text("Do you like Pip? [Star Blobkin on GitHub](https://github.com/hailq/blobkin)").tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
         } // scrolls only when a message needs more room

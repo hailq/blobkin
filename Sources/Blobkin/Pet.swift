@@ -811,7 +811,7 @@ final class PetView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? { touches(convert(event.locationInWindow, from: nil)) ? pet?.menu : nil }
 }
 
-private struct Bubble: View {
+struct Bubble: View {
     var say: Pet.Say, act: (String) -> Void
     /// As wide as the words, up to where they go on in the next line.
     private var width: CGFloat {

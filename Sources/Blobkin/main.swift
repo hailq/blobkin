@@ -289,6 +289,7 @@ if args.contains("--links") {
     MainActor.assumeIsolated {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        if let folder = option("--movie") { if #available(macOS 13, *) { Movie.make(to: folder, scale: option("--scale").flatMap(Double.init).map { CGFloat($0) } ?? 2) } else { print("Needs macOS 13.") }; return }
         if let folder = option("--pictures") { if #available(macOS 13, *) { Demo.pictures(to: folder) } else { print("Needs macOS 13.") }; return }
         let delegate = AppDelegate(demo: option("--demo").flatMap(Mood.init))
         app.delegate = delegate
