@@ -33,7 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(pressed)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.imagePosition = .imageLeading
-        store.onChange = { [weak self] in guard let self else { return }; store.gym.look(store); store.album.look(store); updateIcon(); pet.update() }
+        store.onChange = { [weak self] in guard let self else { return }; store.gym.look(store); store.free.look(store); store.album.look(store); updateIcon(); pet.update() }
+        store.free.onChange = { [weak self] in self?.store.objectWillChange.send(); self?.store.onChange() }
         store.gym.onChange = { [weak self] in self?.store.objectWillChange.send(); self?.store.onChange() }
         // Not at once: Pip finishes its sentence first.
         store.album.onChange = { [weak self] in DispatchQueue.main.async { self?.pet.update() } }
@@ -141,6 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     case "ask": store.pretend(Demo.snapshot(.wave))
                     case "work": store.pretend(Demo.snapshot(.focus))
                     case "after": store.pretend(Demo.after())
+                    case "rested": store.pretend(Demo.rested())
+                    case "mute": store.mute("mobile-app", true)
+                    case "unmute": store.mute("mobile-app", false)
                     case "calm": store.pretend(Demo.snapshot(.happy))
                     case let d where d.hasPrefix("drag"):
                         // Carried to an x from the left side of the test screen, in half a second, like drag1130.

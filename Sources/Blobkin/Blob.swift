@@ -81,13 +81,16 @@ struct Blob {
     var build = Build.soft, workout: Workout? = nil
     /// Shows its muscles.
     var flex = false
+    /// Reading, dancing and so on. `rest` is what really shows: only a calm Pip has time for it.
+    var pastime: Pastime? = nil
+    var rest: Pastime? { tiny || dizzy || mouth != nil || lean != 0 || aloft || flex || hop > 0 || ![.happy, .cheer].contains(mood) ? nil : pastime }
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
 
     func draw(_ context: GraphicsContext, in rect: CGRect) { draw(Pen(context), in: rect) }
 
     private func draw(_ context: Pen, in rect: CGRect) {
-        let workout = tiny || dizzy || mouth != nil || lean != 0 || mood != .focus ? nil : workout, build = tiny ? .soft : build, phase = workout?.phase(time) ?? 0
+        let workout = tiny || dizzy || mouth != nil || lean != 0 || mood != .focus ? nil : workout, build = tiny ? .soft : build, rest = rest, mood = rest == nil ? mood : .happy, phase = workout?.phase(time) ?? rest?.phase(time) ?? 0
         let box = tiny ? friend.tinyBox : Self.box, k = min(rect.width / box.width, rect.height / box.height)
         var g = context
         g.translateBy(x: rect.midX - box.midX * k, y: rect.midY - box.midY * k)
@@ -119,6 +122,7 @@ struct Blob {
         let round = dizzy ? (time ?? 0) / Self.spin * 2 * .pi : 0
         if dizzy { a.translateBy(x: 100, y: 178); a.rotate(by: .degrees((weather?.wet == true ? 2 : 6) * sin(round))); a.translateBy(x: -100, y: -178) }
         else if let workout { workout.place(&a, phase) }
+        else if let rest { rest.place(&a, phase) }
         else if hop > 0 { a.translateBy(x: 0, y: -40 * sin(hop * .pi)) }
         else {
             switch mood {
@@ -147,6 +151,7 @@ struct Blob {
         let flex = flex && !tiny && !dizzy && mouth == nil && lean == 0 && workout == nil && [.happy, .hungry, .cheer].contains(mood)
         if let workout { workout.behind(g, a, phase, coat: coat, build: build, arm: arm) }
         else if flex { flexed() }
+        else if let rest { rest.behind(g, a, phase, coat: coat, arm: arm) }
         else if [.happy, .hungry].contains(mood), mouth != .munch { arm(a, 38, 130, 18, 152); arm(a, 162, 130, 182, 152) }
 
         if friend == .cat {
@@ -224,6 +229,17 @@ struct Blob {
             line(a, "M88 127q4-6 8 0q4 6 8 0q4-6 8 0", face, 5)
         } else if workout != nil {
             open(102, 9); a.fill(Path(svg: "M88 116h24q-2 14-12 14q-10 0-12-14Z"), with: .color(face))
+        } else if let rest {
+            let l = rest.look(phase)
+            eyes.translateBy(x: l.x, y: l.y)
+            switch rest {
+            case .dance: arcs(-15); a.fill(Path(svg: "M86 116h28q-3 17-14 17q-11 0-14-17Z"), with: .color(face))
+            case .doze: arcs(10); line(a, "M95 124q5 4 10 0", face, 5.5)
+            case .rest where rest.drinks(phase): arcs(-10)
+            case .rest: open(102, 9); a.fill(Path(svg: "M90 118h20q-2 11-10 11q-8 0-10-11Z"), with: .color(face))
+            case .read: open(103, 7.5); line(a, "M93 121q7 6 14 0", face, 5)
+            default: open(102, 9); line(a, "M89 119q11 11 22 0", face, 5.5)
+            }
         } else { switch mood {
         case .happy: open(102, 9); line(a, "M88 119q12 12 24 0", face, 5.5 * bold)
         case .focus:
@@ -242,8 +258,10 @@ struct Blob {
         case .nap: arcs(10); line(a, "M95 124q5 5 10 0", face, 5.5 * bold)
         } }
         if let workout { workout.before(g, a, phase, coat: coat, arm: arm) }
-        if !tiny, hat == .none, workout != nil || flex { Workout.band(a, body) }
-        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil ? .cheer : mood, a, eating: mouth != nil, busy: workout != nil || flex) } } // no sunglasses over the spirals
+        if let rest { rest.before(g, a, phase, coat: coat, arm: arm) }
+        if !tiny, hat == .none, workout != nil || flex || rest == .rest { Workout.band(a, body) }
+        if rest == .doze, hat == .none { Pastime.nightcap(a) }
+        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil || rest == .doze ? .cheer : mood, a, eating: mouth != nil || rest == .rest, busy: workout != nil || flex || rest != nil) } } // no sunglasses over the spirals
         if dizzy, !tiny {
             for i in 0..<4 {
                 let w = round + Double(i) * .pi / 2

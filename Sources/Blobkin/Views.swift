@@ -114,12 +114,13 @@ struct Header: View {
         switch store.mood {
         case .happy:
             if let day = Together.special { return (day.title, day.text) }
+            if let p = store.pastime { return (p.header, "Nothing needs you right now.") }
             return s.limits.isEmpty && s.active.isEmpty ? ("Hello!", "Start Claude Code or Codex and I’ll watch.") : ("All calm!", "A good time for something big.")
         case .focus:
             let title = switch store.workout { case .run: "On the run!"; case .lift: "One more rep!"; case .bike: "Pedal, pedal!"; case nil: "Shh, we’re working" }
             return (title, "Nothing needs you right now.")
         case .wave: return ("Over here!", store.waiting == 1 ? "Someone has a question for you." : "\(store.waiting) sessions need you.")
-        case .cheer: return ("We did it!", "Finished and ready to look at.")
+        case .cheer: return (store.pastime == .rest ? "Phew! We did it!" : "We did it!", "Finished and ready to look at.")
         case .hungry: return ("Getting hungry…", store.hungryWords)
         case .nap:
             let wake = s.active.compactMap { s.tightest($0, at: store.now)?.resetsAt }.min()
@@ -268,6 +269,15 @@ struct Home: View {
                         else if !(p == .claude && store.offerHelper && !askedHelper), let h = store.hint(p) { Hint(provider: p, title: h.title, text: h.text) }
                     }
                     ForEach(others) { Row(store: store, session: $0) }
+                    ForEach(store.muted, id: \.self) { p in
+                        HStack(spacing: 6) {
+                            Image(systemName: "bell.slash").font(.system(size: 11)).accessibilityHidden(true)
+                            Text("\(p) is muted").font(.pip(12)).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 0)
+                            Button { store.mute(p, false) } label: { Text("Unmute").font(.pip(12, .semibold)).foregroundStyle(Look.ink).padding(4).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Unmute \(p)")
+                        }
+                        .foregroundStyle(Look.soft).padding(.horizontal, 10)
+                    }
                     if store.visible.isEmpty { Text("No sessions right now.").font(.pip(13)).foregroundStyle(Look.soft).frame(maxWidth: .infinity, minHeight: 36) }
                 }
             }
@@ -324,6 +334,8 @@ struct Row: View {
                 Text("\(s.detail), \(ago(s.since, now: store.now))").font(.pip(12)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            Button { store.mute(s.project, true) } label: { Image(systemName: "bell.slash").font(.system(size: 12)).foregroundStyle(Look.soft).frame(width: 24, height: 28).contentShape(Rectangle()) }
+                .buttonStyle(.plain).help("Mute \(s.project). I won’t tell you about its sessions.").accessibilityLabel("Mute \(s.project)")
             if s.state != .working {
                 if store.app(for: s) != nil, !s.limitReached { Pill("Show me", hot: needs) { store.show(s) } }
                 else { Pill("Got it") { store.dismiss(s) } }

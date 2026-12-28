@@ -7,7 +7,7 @@ import UserNotifications
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let focus = "focus", askedNotify = "askedNotify", askedHelper = "askedHelper", askedUpdates = "askedUpdates"
-    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", album = "album", friendsMet = "friendsMet"
+    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", muted = "muted", hinted = "hinted", album = "album", friendsMet = "friendsMet"
     /// `drags` once someone knows how to shoo Pip.
     static let knowsShaking = 9
     /// The step of the first run, past the last one when it is over.
@@ -27,7 +27,9 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     @Published var notificationsBlocked = false
     var onChange: () -> Void = {}
 
-    let sky: Sky, focus: Focus, updates: Updates, gym: Gym, album: Album
+    let sky: Sky, focus: Focus, updates: Updates, gym: Gym, album: Album, free: FreeTime
+    /// Projects someone does not want to hear about.
+    @Published private(set) var muted: [String]
     private var demo: Snapshot?
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
@@ -53,8 +55,12 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         updates = Updates(demo: demo != nil, fixed: option("--update"))
         gym = Gym(keep: demo == nil)
         album = Album(keep: demo == nil, some: stickers)
+        free = FreeTime()
+        muted = option("--muted").map { [$0] } ?? (demo == nil ? UserDefaults.standard.stringArray(forKey: Key.muted) ?? [] : [])
         super.init()
         snapshot = demo
+        gym.onTry = { [weak self] in self?.free.stop() }
+        free.onTry = { [weak self] in self?.gym.stop() }
         updates.onChange = { [weak self] in self?.objectWillChange.send(); self?.onChange() }
         updates.onWindow = { [weak self] in self?.onShow() }
         focus.onChange = { [weak self] in self?.objectWillChange.send(); self?.onChange() }
@@ -171,9 +177,19 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     var now: Millis { demo?.at ?? Date().timeIntervalSince1970 * 1000 }
 
+    /// Everything except the muted projects. For Pip, those do not exist.
+    var heard: [Session] { (snapshot?.sessions ?? []).filter { !muted.contains($0.project) } }
+    func mute(_ project: String, _ on: Bool) {
+        muted.removeAll { $0 == project }
+        if on { muted.append(project) }
+        if !isDemo { UserDefaults.standard.set(muted, forKey: Key.muted) }
+        if let s = snapshot { announce(s) } // takes back a notification that is still there
+        onChange()
+    }
+
     /// Sessions worth a line: waiting, working, or finished within the last hour and not put away.
     var visible: [Session] {
-        (snapshot?.sessions ?? []).filter { s in
+        heard.filter { s in
             switch s.state {
             case .needs, .working: return !dismissed.contains(Self.key(s))
             case .finished: return now - s.since < hour && !dismissed.contains(Self.key(s))
@@ -188,6 +204,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         s.sessions = visible
         let mood = Mood(s, now: now)
         if gym.trying, mood != .wave, focus.timer == nil { return .focus }
+        if free.trying, mood != .wave, focus.timer == nil { return .happy }
         // Questions always win. Everything else waits until the focus timer is done.
         if mood == .wave { return mood }
         return focus.timer != nil ? .focus : focus.finished != nil ? .cheer : mood
@@ -196,7 +213,9 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     /// What Pip trains right now. While someone focuses with the timer it stays at the desk, too.
     var workout: Workout? { mood == .focus && focus.timer == nil ? gym.workout : nil }
     /// A long piece of work was finished: time to show some muscle.
-    var victory: Bool { mood == .cheer && focus.finished == nil && visible.contains { Muscle.counts($0) && now - $0.since < Mood.celebration } }
+    var victory: Bool { mood == .cheer && focus.finished == nil && visible.contains { Muscle.counts($0) && now - $0.since < Leisure.flex } }
+    /// What Pip does with its free time right now.
+    var pastime: Pastime? { [.happy, .cheer].contains(mood) && focus.timer == nil && focus.finished == nil && !victory ? free.pastime : nil }
 
     static func key(_ s: Session) -> String { "\(s.id)@\(Int(s.since))" }
     func dismiss(_ s: Session) { dismissed.insert(Self.key(s)); onChange() }
@@ -240,7 +259,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     private func announce(_ s: Snapshot) {
         guard Bundle.main.bundleIdentifier != nil else { return }
         let center = UNUserNotificationCenter.current(), on = UserDefaults.standard.bool(forKey: Key.notify)
-        let waiting = s.sessions.filter { $0.state == .needs && !$0.limitReached }
+        let waiting = s.sessions.filter { !muted.contains($0.project) && $0.state == .needs && !$0.limitReached }
         let keys = Set(waiting.map(Self.key)), answered = announced.subtracting(keys)
         if !answered.isEmpty { center.removeDeliveredNotifications(withIdentifiers: Array(answered)) }
         announced.formIntersection(keys)

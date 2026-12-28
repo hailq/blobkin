@@ -34,6 +34,13 @@ enum Demo {
         for i in s.sessions.indices where s.sessions[i].state == .finished { s.sessions[i].since -= minute }
         return s
     }
+    /// A long session ended two minutes ago, and nothing else runs.
+    static func rested() -> Snapshot {
+        var s = snapshot(.cheer)
+        s.sessions.removeAll { $0.state == .working }
+        for i in s.sessions.indices { s.sessions[i].since -= 2 * minute }
+        return s
+    }
     /// What happened while nobody was there.
     static func busy(now: Millis = Date().timeIntervalSince1970 * 1000) -> Snapshot {
         var s = snapshot(.wave, now: now)
@@ -81,6 +88,22 @@ enum Demo {
             let t = Date()
             for i in 0..<w.frames { _ = Blob(mood: .focus, coat: .mint, time: Double(i) / Double(w.frames) * w.seconds, blink: false, build: .strong, workout: w).image(Pet.size, scale: 2, headroom: Pet.headroom) }
             print("\(w.rawValue): \(w.frames) pictures in \(Int(Date().timeIntervalSince(t) * 1000)) ms, \(Int(Double(w.frames) / w.seconds)) a second")
+        }
+        // Free time: everyone, and twelve moments of each round.
+        let free = ImageRenderer(content: Canvas { g, _ in
+            for (y, r) in Pastime.allCases.enumerated() {
+                for x in 0..<12 { Blob(mood: .happy, coat: .mint, time: Double(x) / 12 * r.seconds, blink: false, pastime: r).draw(g, in: CGRect(x: x * 150, y: y * 145 + 5, width: 150, height: 140)) }
+                for (x, b) in [Blob(friend: .cat, mood: .happy, coat: .pink, pastime: r), Blob(friend: .robot, mood: .happy, coat: .sky, pastime: r), Blob(mood: .happy, coat: .lilac, build: .mighty, pastime: r), Blob(friend: .cat, mood: .happy, coat: .butter, hat: .wizard, build: .strong, pastime: r),
+                    Blob(friend: .robot, mood: .happy, coat: .lilac, hat: .beanie, weather: Weather(kind: .snow, celsius: -2, day: true, at: Date()), pastime: r), Blob(mood: .happy, coat: .pink, weather: Weather(kind: .sun, celsius: 25, day: true, at: Date(), air: Air(aqi: 170, at: Date())), pastime: r)].enumerated() {
+                    b.draw(g, in: CGRect(x: x * 150, y: (y + 6) * 145 + 5, width: 150, height: 140))
+                }
+            }
+        }.frame(width: 1800, height: 1750).background(Color(0xe9e4f0)))
+        save(rep(free.nsImage!), "free")
+        for r in Pastime.allCases {
+            let t = Date()
+            for i in 0..<r.frames { _ = Blob(mood: .happy, coat: .mint, time: Double(i) / Double(r.frames) * r.seconds, blink: false, pastime: r).image(Pet.size, scale: 2, headroom: Pet.headroom) }
+            print("\(r.rawValue): \(r.frames) pictures in \(Int(Date().timeIntervalSince(t) * 1000)) ms, \(Int(Double(r.frames) / r.seconds)) a second")
         }
         for dark in [false, true] {
             let album = ImageRenderer(content: LazyVGrid(columns: Array(repeating: GridItem(.fixed(150)), count: 8), spacing: 6) {

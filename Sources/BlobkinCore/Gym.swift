@@ -54,6 +54,8 @@ public struct Muscle: Codable, Equatable, Sendable {
     private var day: Millis = 0, count = 0
     /// The last day off that is already paid for. Missing in the first previews.
     private var rested: Millis?
+    /// A build was lost, and Pip has not said so yet.
+    private var faded: Bool?
     /// When each session last finished, so nothing counts twice.
     private var seen: [String: Millis] = [:]
     /// The build Pip has already shown off.
@@ -89,6 +91,7 @@ public struct Muscle: Codable, Equatable, Sendable {
         let off = Int(((today - last) / BlobkinCore.day).rounded()) - 1
         guard off > 0 else { return }
         workouts = max(0, workouts - off)
+        if build < shown { faded = true }
         rested = startOfDay(today, back: 1)
         shown = min(shown, build) // so it is news again when it comes back
     }
@@ -96,5 +99,13 @@ public struct Muscle: Codable, Equatable, Sendable {
 
     /// The new build, until Pip has shown it.
     public var news: Build? { build > shown ? build : nil }
-    public mutating func show() { shown = build }
+    /// The smaller build Pip is back to, until it has said so.
+    public var loss: Build? { faded == true && news == nil ? build : nil }
+    public mutating func show() { shown = build; faded = nil }
+    /// The build that is left tomorrow when nothing long happens today. Nil when no build is at stake.
+    public func risk(at now: Millis) -> Build? {
+        guard workouts > 0, day < startOfDay(now, back: 0) else { return nil }
+        let after = Build.after(workouts - 1)
+        return after < build ? after : nil
+    }
 }

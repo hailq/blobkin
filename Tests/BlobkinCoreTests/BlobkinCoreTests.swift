@@ -626,4 +626,44 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(later.count, 3); XCTAssertNotNil(later.got["moonwalk"]); XCTAssertNil(later.news)
         XCTAssertEqual(try JSONDecoder().decode(Collection.self, from: JSONEncoder().encode(later)), later)
     }
+    func testLeisure() {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        var l = Leisure()
+        // Nothing at first, then something for three minutes, then a break, then something else.
+        XCTAssertNil(l.pick(calm: true, at: t, hour: 12)); XCTAssertNil(l.pick(calm: true, at: t + 59, hour: 12))
+        let one = l.pick(calm: true, at: t + 60, hour: 12); XCTAssertNotNil(one)
+        XCTAssertEqual(l.pick(calm: true, at: t + 239, hour: 12), one); XCTAssertNil(l.pick(calm: true, at: t + 241, hour: 12)); XCTAssertNil(l.pick(calm: true, at: t + 329, hour: 12))
+        let two = l.pick(calm: true, at: t + 331, hour: 12); XCTAssertNotNil(two); XCTAssertNotEqual(one, two)
+        // Work ends it at once, and the next calm starts afresh.
+        XCTAssertNil(l.pick(calm: false, at: t + 340, hour: 12)); XCTAssertNil(l.pick(calm: true, at: t + 350, hour: 12)); XCTAssertNotNil(l.pick(calm: true, at: t + 411, hour: 12))
+        // All of them come up, dozing only at night and never the towel.
+        func all(_ hour: Int) -> Set<Pastime> { var l = Leisure(); _ = l.pick(calm: true, at: t, hour: hour); return Set((0..<8).compactMap { l.pick(calm: true, at: t + 61 + Double($0) * 270, hour: hour) }) }
+        XCTAssertEqual(all(12), [.read, .water, .yoyo, .dance]); XCTAssertTrue(all(23).contains(.doze)); XCTAssertTrue(all(2).contains(.doze)); XCTAssertGreaterThan(all(23).count, 1); XCTAssertFalse(all(21).contains(.doze))
+    }
+    func testAfterTheGym() {
+        func s(_ state: Session.State = .finished, took: Millis? = 12 * minute) -> Session { Session(id: "a\(state)", provider: .claude, project: "a", state: state, detail: "", since: t0, last: t0, took: took) }
+        func rests(_ all: [Session], _ after: Millis, cheering: Bool = false) -> Bool { Leisure.rests(all, at: t0 + after, cheering: cheering) }
+        XCTAssertTrue(rests([s()], minute)); XCTAssertFalse(rests([s()], 5 * minute)); XCTAssertFalse(rests([], 0)); XCTAssertFalse(rests([s(took: 9 * minute)], minute)); XCTAssertFalse(rests([s(), s(.working)], minute))
+        // First the muscles, then the towel for as long as the cheer.
+        XCTAssertFalse(rests([s()], 30_000, cheering: true)); XCTAssertTrue(rests([s()], minute, cheering: true)); XCTAssertTrue(rests([s()], 9 * minute, cheering: true)); XCTAssertFalse(rests([s()], 10 * minute, cheering: true))
+    }
+    func testMuscleAtStake() throws {
+        let noon = startOfDay(t0, back: 0) + 12 * hour
+        func s(_ id: String, _ end: Millis) -> Session { Session(id: id, provider: .codex, project: id, state: .finished, detail: "", since: end, last: end, took: 10 * minute) }
+        var m = Muscle(workouts: 2)
+        XCTAssertNil(m.risk(at: noon)) // two or one, still soft
+        m.train([s("a", noon)], met: 0, at: noon); m.show(); XCTAssertEqual(m.build, .toned)
+        XCTAssertNil(m.risk(at: noon + hour)); XCTAssertEqual(m.risk(at: noon + day), .soft); XCTAssertNil(m.loss)
+        m.train([], met: 0, at: noon + 2 * day)
+        XCTAssertEqual(m.build, .soft); XCTAssertEqual(m.loss, .soft)
+        // It survives a restart and is told once.
+        m = try JSONDecoder().decode(Muscle.self, from: JSONEncoder().encode(m)); XCTAssertEqual(m.loss, .soft)
+        m.show(); XCTAssertNil(m.loss)
+        m.train([], met: 0, at: noon + 3 * day); XCTAssertNil(m.loss) // weaker, but the same build
+        // Back again before Pip could complain: only the good news.
+        var b = Muscle(workouts: 2)
+        b.train([s("a", noon)], met: 0, at: noon); b.show(); b.train([], met: 0, at: noon + 2 * day); XCTAssertNotNil(b.loss)
+        b.train([s("b", noon + 2 * day)], met: 0, at: noon + 2 * day); XCTAssertNil(b.loss); XCTAssertEqual(b.news, .toned); b.show(); XCTAssertNil(b.loss)
+        XCTAssertEqual(Muscle(workouts: 10).risk(at: noon), .toned); XCTAssertNil(Muscle(workouts: 11).risk(at: noon)); XCTAssertNil(Muscle().risk(at: noon))
+    }
 }

@@ -43,7 +43,7 @@ final class Gym: NSObject, ObservableObject {
         if let t = tried { if t.until > Date() { next = t.workout } else { tried = nil } }
         if next != workout { workout = next }
         var m = muscle
-        m.train(s.sessions, met: (UserDefaults.standard.object(forKey: Key.born) as? Date ?? Date()).timeIntervalSince1970 * 1000, at: store.now)
+        m.train(store.heard, met: (UserDefaults.standard.object(forKey: Key.born) as? Date ?? Date()).timeIntervalSince1970 * 1000, at: store.now)
         set(m)
     }
     func shown() { var m = muscle; m.show(); set(m) }
@@ -57,12 +57,15 @@ final class Gym: NSObject, ObservableObject {
         let today = muscle.today(at: now), left = muscle.missing
         let start = "I train while your AI works. Every session of 10 minutes or more is a workout"
         if today >= Muscle.daily { return "\(start). Three today, that’s enough for me!" }
+        if muscle.risk(at: now) != nil, build == muscle.build { return "\(start). One today, or I’m only \(muscle.risk(at: now)!.title.lowercased()) tomorrow." }
         return left.map { "\(start): \($0) more until I’m \(Build(rawValue: muscle.build.rawValue + 1)!.title.lowercased()). A day off costs one." } ?? "\(start). A day off costs one."
     }
 
     // MARK: Only in previews
 
     var trying: Bool { tried != nil }
+    var onTry: () -> Void = {}
+    func stop() { tried = nil }
     func addItems(to m: NSMenu) {
         guard Self.preview else { return }
         let sub = NSMenu()
@@ -70,6 +73,7 @@ final class Gym: NSObject, ObservableObject {
         m.addItem(withTitle: "Try a Workout (Preview)", action: nil, keyEquivalent: "").submenu = sub
     }
     @objc private func attempt(_ i: NSMenuItem) {
+        onTry()
         tried = (Workout.allCases[i.tag], Date() + 60)
         onChange()
         DispatchQueue.main.asyncAfter(deadline: .now() + 60.5) { [weak self] in self?.onChange() }

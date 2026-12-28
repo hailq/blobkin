@@ -32,7 +32,8 @@ final class Album: ObservableObject {
     }
     /// Looks around for the rest: work, days, weather, clothes.
     func look(_ store: Store) {
-        guard !still, let snapshot = store.snapshot else { return }
+        guard !still, var snapshot = store.snapshot else { return }
+        snapshot.sessions = store.heard
         let u = UserDefaults.standard, friend = Friend.chosen.rawValue
         if met.insert(friend).inserted, keep { u.set(met.sorted(), forKey: Key.friendsMet) }
         var s = Sticker.Scene(snapshot: snapshot, days: Together.days, met: u.object(forKey: Key.born) as? Date ?? Date())
