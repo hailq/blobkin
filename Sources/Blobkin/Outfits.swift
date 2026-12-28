@@ -166,7 +166,7 @@ struct Outfits: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                     ForEach(Hat.allCases) { h in
                         let locked = h.day > days
-                        Button { hat = h } label: {
+                        Button { hat = h; store.onChange() } label: {
                             VStack(spacing: 1) {
                                 Canvas { g, s in Blob(friend: friend, mood: .happy, coat: coat, hat: h).draw(g, in: CGRect(origin: .zero, size: s)) }.frame(height: 78).opacity(locked ? 0.35 : 1)
                                 Text(h.title).font(.pip(12, .semibold))

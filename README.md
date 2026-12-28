@@ -10,7 +10,7 @@ A small menu bar friend for the Mac that watches your Claude Code and Codex sess
 2. Open it and drag Blobkin into Applications.
 3. Start Blobkin and look for the blob in the menu bar.
 
-It is signed and checked by Apple. There are no automatic updates yet: to update, download the new version and replace the old one.
+It is signed and checked by Apple. If you allow it, Blobkin tells you when there is a new version.
 
 To remove it, first switch off the Claude helper in Settings, then delete the app.
 
@@ -27,6 +27,7 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
 - Pip in your way? Shake the pointer over it, and it hops to the corner that covers least of your window ("Move Over" in its right-click menu does the same). Drag it to the left or right edge of the screen, or shake it twice, and it hides there and only looks out. It still tells you about finished sessions and low cookies from there, steps out for questions, and comes back with a click or when you drag it out.
 - Feed Pip: right-click the desktop pet, choose "Give a Cookie" and drag the cookie to its mouth, or just click it. After three it is full for a while. These cookies are only for fun and never change your limits.
 - Surprises: Pip dresses up for New Year, Lunar New Year, Valentine’s Day, Halloween, Christmas, 100 days together and its birthday (the day you met). A switch in Outfits turns that off. And too many quick clicks make it dizzy.
+- Sticker album: 24 stickers for moments together, like the first boop, a finished session, a rainy day or a day off. An empty place tells you how to fill it. They never depend on tokens, nothing is lost by staying away, and the album stays on this Mac.
 - Focus timer: right-click the menu bar icon or the desktop pet and choose 15, 25 or 50 minutes. Pip puts on its glasses, the menu bar counts down, and only questions get through. At the end Pip cheers.
 - Updates: if you allow it, Blobkin looks for a new version once a day and tells you when there is one. It installs only after your click.
 - It can send a notification when a session needs you.

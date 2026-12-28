@@ -51,6 +51,12 @@ enum Demo {
             }
         }.frame(width: 1800, height: 1260).background(Color(0xe9e4f0)))
         save(rep(sheet.nsImage!), "friends")
+        for dark in [false, true] {
+            let album = ImageRenderer(content: LazyVGrid(columns: Array(repeating: GridItem(.fixed(150)), count: 8), spacing: 6) {
+                ForEach(Sticker.allCases) { s in VStack(spacing: 2) { StickerPicture(sticker: s, got: true).frame(width: 140, height: 140); Text(s.title) } }
+            }.frame(width: 1300).padding(10).foregroundStyle(dark ? .white : .black).background(Color(dark ? 0x33203f : 0xfff8f3)))
+            save(rep(album.nsImage!), "stickers" + (dark ? "-dark" : ""))
+        }
         // Many kinds of weather, by day and by night.
         func w(_ k: Weather.Kind, _ feels: Double, _ humidity: Double, _ cover: Double, _ wind: Double, _ strength: Double = 0.6, aqi: Int = 40) -> Weather {
             Weather(kind: k, celsius: feels, day: true, at: Date(), feels: feels, humidity: humidity, cover: cover, wind: wind, strength: strength, air: Air(aqi: aqi, at: Date()))
@@ -69,8 +75,8 @@ enum Demo {
             }
         }.frame(width: 1240))
         save(rep(many.nsImage!), "skies")
-        for (m, page, dark) in Mood.allCases.map({ ($0, Page.home, false) }) + [(.focus, .tokens, false), (.focus, .settings, false), (.happy, .outfits, false), (.wave, .home, true), (.focus, .tokens, true)] {
-            let host = NSHostingView(rootView: BlobkinWindow(store: Store(demo: snapshot(m)), page: page, still: true))
+        for (m, page, dark) in Mood.allCases.map({ ($0, Page.home, false) }) + [(.focus, .tokens, false), (.focus, .settings, false), (.happy, .outfits, false), (.happy, .stickers, false), (.happy, .stickers, true), (.wave, .home, true), (.focus, .tokens, true)] {
+            let host = NSHostingView(rootView: BlobkinWindow(store: Store(demo: snapshot(m), stickers: [.hello, .hat, .cookie, .peek, .done, .both, .focus, .week, .rain, .boop]), page: page, still: true))
             let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: BlobkinWindow.size), styleMask: .borderless, backing: .buffered, defer: false)
             w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             w.contentView = host

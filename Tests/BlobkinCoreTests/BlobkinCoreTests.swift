@@ -520,4 +520,57 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(link(id, .codexApp), "codex://threads/" + id)
         XCTAssertNil(link("unknown", .claudeApp)); XCTAssertNil(link("/some/log.jsonl", .codexApp)); XCTAssertNil(link(id, .terminal)); XCTAssertNil(link(id, nil))
     }
+
+    func testStickersFromLookingAround() {
+        XCTAssertEqual(Sticker.allCases.count, 24)
+        XCTAssertEqual(Sticker.Group.allCases.flatMap(Sticker.all), Sticker.allCases)
+        XCTAssertEqual(Set(Sticker.allCases.map(\.title)).count, 24)
+        let met = Date(timeIntervalSince1970: t0 / 1000)
+        func s(_ id: String, _ state: Session.State, at: Millis = t0 + hour, took: Millis? = nil) -> Session { Session(id: id, provider: .claude, project: id, state: state, detail: "", since: at, last: at, took: took) }
+        func look(_ all: [Session] = [], week: [(Double, Double)] = Array(repeating: (1, 0), count: 7), days: Int = 1, _ change: (inout Sticker.Scene) -> Void = { _ in }) -> Set<Sticker> {
+            let w = week.map { DayTokens(start: 0, claude: $0.0, codex: $0.1) }
+            var x = Sticker.Scene(snapshot: Snapshot(at: t0 + 2 * hour, sessions: all, limits: [], week: w, projects: [], active: []), days: days, met: met)
+            change(&x)
+            return Sticker.seen(in: x).subtracting([.hello])
+        }
+        XCTAssertEqual(look(), []); XCTAssertEqual(look(week: []), [])
+        // Work from before the first day does not count.
+        XCTAssertEqual(look([s("a", .finished, at: t0 - 1, took: 2 * hour)]), [])
+        XCTAssertEqual(look([s("a", .finished, took: 59 * minute)]), [.done]); XCTAssertEqual(look([s("a", .finished, took: hour)]), [.done, .long])
+        XCTAssertEqual(look([s("a", .working), s("b", .working), s("c", .needs)]), []); XCTAssertEqual(look([s("a", .working), s("b", .working), s("c", .working)]), [.trio])
+        // Both today, not one today and one yesterday.
+        let one = (1.0, 0.0), other = (0.0, 1.0), none = (0.0, 0.0)
+        XCTAssertEqual(look(week: [one, one, one, one, one, other, one]), []); XCTAssertEqual(look(week: [one, one, one, one, one, one, (1, 1)]), [.both])
+        // A day off is yesterday, between days of work, and after we met. Today is not over yet.
+        XCTAssertEqual(look(week: [one, one, one, one, one, none, none], days: 3), [.dayOff]); XCTAssertEqual(look(week: [one, one, one, one, one, one, none], days: 3), [])
+        XCTAssertEqual(look(week: [one, one, one, one, one, none, one], days: 2), []); XCTAssertEqual(look(week: Array(repeating: none, count: 7), days: 5), [])
+        XCTAssertEqual(look(days: 6), []); XCTAssertEqual(look(days: 7), [.week]); XCTAssertEqual(look(days: 100), [.week, .month, .hundred]); XCTAssertEqual(look(days: 366), [.week, .month, .hundred, .year])
+        XCTAssertEqual(look { $0.focused = 25 }, [.focus]); XCTAssertEqual(look { $0.focused = 50 }, [.focus, .deep])
+        XCTAssertEqual(look { $0.friends = 2 }, []); XCTAssertEqual(look { $0.friends = 3; $0.wet = true; $0.hat = true; $0.holiday = true }, [.friends, .rain, .hat, .holiday])
+    }
+    func testAnsweredQuestions() {
+        func s(_ id: String, _ state: Session.State, limit: Bool = false) -> Session { Session(id: id, provider: .claude, project: id, state: state, detail: "", since: t0, last: t0, limitReached: limit) }
+        var q = Questions()
+        XCTAssertFalse(q.answered([s("a", .working)])); XCTAssertFalse(q.answered([s("a", .needs)])); XCTAssertFalse(q.answered([s("a", .needs), s("b", .working)]))
+        XCTAssertTrue(q.answered([s("a", .working)])); XCTAssertFalse(q.answered([s("a", .working)]))
+        XCTAssertFalse(q.answered([s("a", .needs)])); XCTAssertFalse(q.answered([s("a", .idle)])) // interrupted
+        XCTAssertFalse(q.answered([s("a", .needs, limit: true)])); XCTAssertFalse(q.answered([s("a", .working)])) // a refill, not an answer
+        XCTAssertFalse(q.answered([s("a", .needs)])); XCTAssertFalse(q.answered([])) // closed
+    }
+    func testAlbum() throws {
+        var c = Collection()
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(c.news); XCTAssertNil(c.latest)
+        XCTAssertTrue(c.add([.hello, .hat], at: t)); XCTAssertFalse(c.add([.hello], at: t + 9)); XCTAssertEqual(c.date(.hello), t) // the first time counts
+        XCTAssertEqual(c.news?.title, "I made a sticker album!"); XCTAssertEqual(c.news?.text, "2 stickers are in it already.")
+        c.tell(); XCTAssertNil(c.news); XCTAssertEqual(c.new, [.hat, .hello])
+        c.add([.boop], at: t + 5); XCTAssertEqual(c.news?.text, "“Boop!” is in our album."); XCTAssertEqual(c.latest, .boop)
+        c.add([.dizzy], at: t + 6); XCTAssertEqual(c.news?.title, "2 new stickers!")
+        // Seen in the album before Pip could tell.
+        c.look(); XCTAssertNil(c.news); XCTAssertEqual(c.new, []); XCTAssertEqual(c.count, 4)
+        // A sticker from a newer Blobkin stays, but is not counted here.
+        let later = try JSONDecoder().decode(Collection.self, from: Data(String(data: JSONEncoder().encode(c), encoding: .utf8)!.replacingOccurrences(of: "dizzy", with: "moonwalk").utf8))
+        XCTAssertEqual(later.count, 3); XCTAssertNotNil(later.got["moonwalk"]); XCTAssertNil(later.news)
+        XCTAssertEqual(try JSONDecoder().decode(Collection.self, from: JSONEncoder().encode(later)), later)
+    }
 }

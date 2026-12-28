@@ -40,7 +40,7 @@ final class Pet: NSObject {
 
     /// Someone can see it. A covered or hidden pet stands still.
     private var seen = true, view: PetView?, skyWatch: AnyCancellable?
-    private let store: Store, open: (CGRect) -> Void
+    private let store: Store, open: (CGRect, Page) -> Void
     private(set) var body: NSPanel?, bubble: NSPanel?
     private var said: Say?, wasHungry = false
     /// What Pip says for a moment, and the question that was already known then. A new question interrupts.
@@ -64,7 +64,7 @@ final class Pet: NSObject {
     private var onTheMove: Bool { travelling || carried || plop }
     private var wantsPeek: Bool { edge != nil && question == nil && store.focus.finished == nil }
 
-    init(store: Store, open: @escaping (CGRect) -> Void) {
+    init(store: Store, open: @escaping (CGRect, Page) -> Void) {
         self.store = store; self.open = open
         super.init()
         store.focus.onStart = { [weak self] in
@@ -112,7 +112,16 @@ final class Pet: NSObject {
         if hungry, !wasHungry, edge == nil { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
         greet()
+        stick()
         speak()
+    }
+
+    /// Tells about new stickers when nothing else is going on and someone is there. Behind the edge it waits.
+    private func stick() {
+        guard let n = store.album.news, Welcome.over(UserDefaults.standard.integer(forKey: Key.welcome)) || store.isDemo, talk == nil, words == nil, !peeks, !travelling, !carried,
+              treat == nil, store.focus.timer == nil, !UserDefaults.standard.bool(forKey: Key.quiet), Self.idle < Absence.back else { return }
+        store.album.told()
+        say(Say(title: n.title, text: n.text, button: "Open the album"), for: 10)
     }
 
     /// Seconds since the last key or movement. Tests decide it themselves.
@@ -267,7 +276,7 @@ final class Pet: NSObject {
             let view = NSHostingView(rootView: Bubble(say: w) { [weak self] pressed in
                 guard let self else { return }
                 self.quiet()
-                guard let s = w.session else { if pressed == "Got it" { store.focus.putAway() } else if pressed == "What’s new?" { store.updates.check() } else { self.openWindow() }; return }
+                guard let s = w.session else { if pressed == "Got it" { store.focus.putAway() } else if pressed == "What’s new?" { store.updates.check() } else { self.goTo(pressed == "Open the album" ? .stickers : .home) }; return }
                 if pressed == "Show me" { store.show(s) } else { store.dismiss(s) }
             })
             let p = bubble ?? Self.panel(.zero)
@@ -297,7 +306,7 @@ final class Pet: NSObject {
     private var talks = 0
     private func quiet() {
         talks += 1; talk = nil; chatting = false; speak()
-        if edge != nil { changed() } // more news
+        if edge != nil || store.album.news != nil { changed() } // more news
     }
 
     // MARK: Hands
@@ -308,6 +317,7 @@ final class Pet: NSObject {
         if peeks { comeOut(); return }
         let friend = Friend.chosen, asleep = store.mood == .nap
         if twirl() { return }
+        store.album.add(.boop)
         if lively { view?.play(asleep ? .stir : Touch.move(friend, spot)) }
         var s = store.snapshot
         s?.sessions = store.visible
@@ -325,7 +335,7 @@ final class Pet: NSObject {
     @discardableResult func twirl() -> Bool {
         if dizzy || mouth == .munch { return true }
         guard spin.click(at: Date()), store.mood != .nap else { return false }
-        dizzy = true
+        dizzy = true; store.album.add(.dizzy)
         paint()
         say(Say(title: "Whoa…", text: "Everything is spinning!"), for: 4)
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.dizzy = false; self?.paint() }
@@ -413,6 +423,7 @@ final class Pet: NSObject {
     /// Shaken: to a better corner first, and behind the edge when that was not enough.
     private func shoo(now: Date) {
         UserDefaults.standard.set(Key.knowsShaking, forKey: Key.drags) // knows the trick already
+        defer { store.album.add(.shoo) }
         if now.timeIntervalSince(shooed) < 15, tuck() { return }
         shooed = now
         moveOver()
@@ -435,6 +446,7 @@ final class Pet: NSObject {
     private func duck(behind e: Shoo.Edge) {
         edge = e
         if treat != nil { putAway() }
+        defer { store.album.add(.peek) }
         talks += 1; talk = nil; chatting = false
         settle()
     }
@@ -556,11 +568,13 @@ final class Pet: NSObject {
         guard case .yum(let n) = tummy.offer(at: Date()) else {
             if lively { view?.play(Touch.Move(seconds: 0.8, poses: [.init(), .init(turn: 4), .init(turn: -4), .init(turn: 3), .init()])) }
             say(Say(title: "I’m so full!", text: "I’ll save it for later."), for: 3.5)
+            store.album.add(.full)
             return
         }
         mouth = .munch
         paint()
         say(Say(text: "Nom nom nom…"), for: Blob.meal + 0.2)
+        store.album.add(.cookie)
         DispatchQueue.main.asyncAfter(deadline: .now() + Blob.meal) { [weak self] in
             guard let self else { return }
             mouth = nil; paint()
@@ -570,10 +584,11 @@ final class Pet: NSObject {
     }
 
     /// Next to Pip and its bubble, so neither is covered.
-    @objc func openWindow() {
+    @objc func openWindow() { goTo(.home) }
+    private func goTo(_ page: Page) {
         quiet()
         guard let body else { return }
-        open(bubble?.isVisible == true ? body.frame.union(bubble!.frame) : body.frame)
+        open(bubble?.isVisible == true ? body.frame.union(bubble!.frame) : body.frame, page)
     }
     @objc private func hide() { UserDefaults.standard.set(false, forKey: Key.pet) }
 }
