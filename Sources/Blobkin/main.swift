@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var panel: Panel?, clicks: Any?, closedAt = Date.distantPast
     private var shown = ""
-    private lazy var pet = Pet(store: store) { [weak self] pip in self?.flip(beside: pip) }
+    private lazy var pet = Pet(store: store) { [weak self] pip, page in self?.flip(beside: pip, on: page) }
     private let testing = option("--selfie") != nil
 
     init(demo: Mood?) { store = Store(demo: demo.map { Demo.snapshot($0) }) }
@@ -33,8 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(pressed)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.imagePosition = .imageLeading
-        store.onChange = { [weak self] in guard let self else { return }; store.gym.look(store); updateIcon(); pet.update() }
+        store.onChange = { [weak self] in guard let self else { return }; store.gym.look(store); store.album.look(store); updateIcon(); pet.update() }
         store.gym.onChange = { [weak self] in self?.store.objectWillChange.send(); self?.store.onChange() }
+        // Not at once: Pip finishes its sentence first.
+        store.album.onChange = { [weak self] in DispatchQueue.main.async { self?.pet.update() } }
         pet.doorway = { [weak self] in self?.panel?.frame }
         store.onShow = { [weak self] in self?.close() }
         store.start()
@@ -235,13 +237,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggle() { flip(beside: nil) }
 
     /// Under the menu bar icon, or next to the desktop pet when it was opened from there.
-    private func flip(beside pip: CGRect?) {
-        if panel != nil { close(); return }
+    private func flip(beside pip: CGRect?, on page: Page = .home) {
+        if panel != nil { close(); if page == .home { return }; closedAt = .distantPast }
         // The click that closed the window can also reach the menu bar button.
         guard Date().timeIntervalSince(closedAt) > 0.25, let bar = item.button?.window else { return }
         store.checkHelper()
         store.refresh()
-        let p = Panel(BlobkinWindow(store: store)), size = BlobkinWindow.size
+        let p = Panel(BlobkinWindow(store: store, page: page)), size = BlobkinWindow.size
         p.onCancel = { [weak self] in self?.close() }
         let screen = (bar.screen ?? NSScreen.main)?.frame ?? .zero
         let x = min(max(bar.frame.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)

@@ -36,7 +36,7 @@ func refill(_ t: Millis, now: Millis) -> String {
     t - now < 20 * hour ? clock(t) : Date(timeIntervalSince1970: t / 1000).formatted(.dateTime.weekday(.abbreviated).hour().minute())
 }
 
-enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", outfits = "Outfits", settings = "Settings" }
+enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", outfits = "Outfits", stickers = "Stickers", settings = "Settings" }
 
 struct BlobkinWindow: View {
     @ObservedObject var store: Store
@@ -61,23 +61,34 @@ struct BlobkinWindow: View {
                 case .home: Home(store: store, sky: store.sky)
                 case .tokens: Tokens(store: store)
                 case .outfits: Outfits(store: store)
+                case .stickers: AlbumPage(store: store, album: store.album, still: still)
                 case .settings: Settings(store: store, sky: store.sky)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
-            HStack(spacing: 4) {
-                ForEach(Page.allCases, id: \.self) { p in
-                    Button { page = p } label: {
-                        Text(p.rawValue).font(.pip(13, page == p ? .semibold : .medium)).frame(maxWidth: .infinity, minHeight: 32)
-                            .background(page == p ? Look.card : .clear, in: RoundedRectangle(cornerRadius: 12))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(page == p ? .isSelected : [])
-                }
-            }
-            .padding(6).background(Look.tile)
+            Tabs(album: store.album, page: $page)
         }
+    }
+}
+
+struct Tabs: View {
+    @ObservedObject var album: Album
+    @Binding var page: Page
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Page.allCases, id: \.self) { p in
+                let new = p == .stickers && page != p ? album.stickers.new.count : 0
+                Button { page = p } label: {
+                    Text(p.rawValue).font(.pip(13, page == p ? .semibold : .medium)).lineLimit(1).fixedSize().frame(maxWidth: .infinity, minHeight: 32)
+                        .background(page == p ? Look.card : .clear, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(alignment: .topTrailing) { if new > 0 { Circle().fill(Look.hot).frame(width: 7, height: 7).padding(3) } }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(new > 0 ? "\(p.rawValue), \(new) new" : p.rawValue).accessibilityAddTraits(page == p ? .isSelected : [])
+            }
+        }
+        .padding(6).background(Look.tile)
     }
 }
 
@@ -129,8 +140,9 @@ struct Header: View {
                 .onTapGesture {
                     let t = Date()
                     if dizzy { return }
+                    store.album.add(.boop)
                     if spin.click(at: t), store.mood != .nap {
-                        dizzy = true
+                        dizzy = true; store.album.add(.dizzy)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { dizzy = false }
                     }
                     booped = t; boops += 1
