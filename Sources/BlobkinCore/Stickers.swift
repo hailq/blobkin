@@ -4,9 +4,10 @@ import Foundation
 public enum Sticker: String, CaseIterable, Identifiable, Sendable {
     case boop, cookie, full, dizzy, shoo, peek, friends, hat
     case done, answer, both, trio, long, door, focus, deep
+    case sweat, run, lift, bike, three, toned, strong, mighty
     case hello, week, month, hundred, rain, holiday, dayOff, year
 
-    public enum Group: String, CaseIterable, Sendable { case play = "Play", work = "Work", days = "Days" }
+    public enum Group: String, CaseIterable, Sendable { case play = "Play", work = "Work", gym = "Gym", days = "Days" }
     public var id: String { rawValue }
     public static func all(_ g: Group) -> [Sticker] { let n = Group.allCases.firstIndex(of: g)! * 8; return Array(allCases[n..<n + 8]) }
 
@@ -28,6 +29,14 @@ public enum Sticker: String, CaseIterable, Identifiable, Sendable {
         case .door: "Right there"
         case .focus: "Glasses on"
         case .deep: "Deep dive"
+        case .sweat: "First sweat"
+        case .run: "On the run"
+        case .lift: "Heavy metal"
+        case .bike: "Pedal power"
+        case .three: "Full set"
+        case .toned: "Toned"
+        case .strong: "Strong"
+        case .mighty: "Mighty"
         case .hello: "Hello!"
         case .week: "7 days"
         case .month: "30 days"
@@ -57,6 +66,14 @@ public enum Sticker: String, CaseIterable, Identifiable, Sendable {
         case .door: "Press “Show me” on a session."
         case .focus: "Finish a focus timer."
         case .deep: "Finish a focus timer of 50 minutes."
+        case .sweat: "Finish a session of 10 minutes or more."
+        case .run: "I run while a session runs commands."
+        case .lift: "I lift while a session edits files."
+        case .bike: "I cycle while a session searches."
+        case .three: "Three workouts in one day."
+        case .toned: "Train me until I’m toned."
+        case .strong: "Train me until I’m strong."
+        case .mighty: "Train me until I’m mighty."
         case .hello: "Say hello to me."
         case .week: "Spend 7 days with me."
         case .month: "Spend 30 days with me."
@@ -86,6 +103,14 @@ public enum Sticker: String, CaseIterable, Identifiable, Sendable {
         case .door: "I showed you the way."
         case .focus: "Nobody disturbed us."
         case .deep: "50 minutes under water."
+        case .sweat: "My very first workout."
+        case .run: "I ran and ran, and stayed right here."
+        case .lift: "One more rep! And one more."
+        case .bike: "Wind in my face, all the way."
+        case .three: "Three in one day. I slept so well."
+        case .toned: "See that? That’s an arm!"
+        case .strong: "I can open the cookie jar myself."
+        case .mighty: "Thank you, coach. We did this together."
         case .hello: "The day we met."
         case .week: "Our first week."
         case .month: "A whole month of us."
@@ -101,6 +126,7 @@ public enum Sticker: String, CaseIterable, Identifiable, Sendable {
     public struct Scene: Sendable {
         public var snapshot: Snapshot, days: Int, met: Date
         public var wet = false, hat = false, holiday = false, friends = 1, focused: Int?
+        public var muscle = Muscle(), training: Workout?
         public init(snapshot: Snapshot, days: Int, met: Date) { self.snapshot = snapshot; self.days = days; self.met = met }
     }
     public static func seen(in s: Scene) -> Set<Sticker> {
@@ -116,6 +142,10 @@ public enum Sticker: String, CaseIterable, Identifiable, Sendable {
         add(.dayOff, if: s.days >= 3 && s.snapshot.week.count == 7 && s.snapshot.week[5].total == 0 && s.snapshot.week.contains { $0.total > 0 })
         add(.week, if: s.days >= 7); add(.month, if: s.days >= 30); add(.hundred, if: s.days >= 100); add(.year, if: s.days >= 366)
         add(.rain, if: s.wet); add(.hat, if: s.hat); add(.holiday, if: s.holiday); add(.friends, if: s.friends >= 3)
+        // What was reached once stays in the album, also when the muscles go.
+        add(.sweat, if: s.muscle.workouts > 0); add(.three, if: s.muscle.today(at: s.snapshot.at) >= Muscle.daily)
+        add(.toned, if: s.muscle.build >= .toned); add(.strong, if: s.muscle.build >= .strong); add(.mighty, if: s.muscle.build >= .mighty)
+        switch s.training { case .run: out.insert(.run); case .lift: out.insert(.lift); case .bike: out.insert(.bike); case nil: break }
         add(.focus, if: s.focused != nil); add(.deep, if: (s.focused ?? 0) >= 50)
         return out
     }

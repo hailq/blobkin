@@ -572,9 +572,9 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual([0, 2, 3, 9, 10, 24, 25, 900].map(Build.after), [.soft, .soft, .toned, .toned, .strong, .strong, .mighty, .mighty]); XCTAssertNil(Muscle(workouts: 25).missing)
     }
     func testStickersFromLookingAround() {
-        XCTAssertEqual(Sticker.allCases.count, 24)
+        XCTAssertEqual(Sticker.allCases.count, 32)
         XCTAssertEqual(Sticker.Group.allCases.flatMap(Sticker.all), Sticker.allCases)
-        XCTAssertEqual(Set(Sticker.allCases.map(\.title)).count, 24)
+        XCTAssertEqual(Set(Sticker.allCases.map(\.title)).count, 32)
         let met = Date(timeIntervalSince1970: t0 / 1000)
         func s(_ id: String, _ state: Session.State, at: Millis = t0 + hour, took: Millis? = nil) -> Session { Session(id: id, provider: .claude, project: id, state: state, detail: "", since: at, last: at, took: took) }
         func look(_ all: [Session] = [], week: [(Double, Double)] = Array(repeating: (1, 0), count: 7), days: Int = 1, _ change: (inout Sticker.Scene) -> Void = { _ in }) -> Set<Sticker> {
@@ -596,6 +596,9 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(look(week: [one, one, one, one, one, none, one], days: 2), []); XCTAssertEqual(look(week: Array(repeating: none, count: 7), days: 5), [])
         XCTAssertEqual(look(days: 6), []); XCTAssertEqual(look(days: 7), [.week]); XCTAssertEqual(look(days: 100), [.week, .month, .hundred]); XCTAssertEqual(look(days: 366), [.week, .month, .hundred, .year])
         XCTAssertEqual(look { $0.focused = 25 }, [.focus]); XCTAssertEqual(look { $0.focused = 50 }, [.focus, .deep])
+        XCTAssertEqual(Workout.allCases.map { w in look { $0.training = w } }, [[.run], [.lift], [.bike]])
+        XCTAssertEqual(look { $0.muscle = Muscle(workouts: 1) }, [.sweat]); XCTAssertEqual(look { $0.muscle = Muscle(workouts: 10) }, [.sweat, .toned, .strong]); XCTAssertEqual(look { $0.muscle = Muscle(workouts: 25) }, [.sweat, .toned, .strong, .mighty])
+        XCTAssertEqual(look { $0.muscle.train(["x", "y", "z"].map { s($0, .finished, took: hour) }, met: 0, at: t0 + 2 * hour) }, [.sweat, .three, .toned])
         XCTAssertEqual(look { $0.friends = 2 }, []); XCTAssertEqual(look { $0.friends = 3; $0.wet = true; $0.hat = true; $0.holiday = true }, [.friends, .rain, .hat, .holiday])
     }
     func testAnsweredQuestions() {

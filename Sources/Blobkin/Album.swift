@@ -40,6 +40,8 @@ final class Album: ObservableObject {
         s.hat = (Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none) != .none
         s.friends = met.count
         s.focused = store.focus.finished?.minutes
+        s.muscle = store.gym.muscle
+        s.training = store.gym.trying ? nil : store.workout // trying one out does not count
         switch Together.special { case nil, .birthday, .hundredDays: break; default: s.holiday = true }
         var all = Sticker.seen(in: s)
         if questions.answered(snapshot.sessions) { all.insert(.answer) }
@@ -169,6 +171,14 @@ struct StickerArt {
         case .door: 0xc8edd9
         case .focus: 0xe2d8ff
         case .deep: 0x3d8fc9
+        case .sweat: 0xbfe6f7
+        case .run: 0xffe39a
+        case .lift: 0xe2d8ff
+        case .bike: 0xb9ecd6
+        case .three: 0xff9db5
+        case .toned: 0xffd3b0
+        case .strong: 0x9a8bf0
+        case .mighty: 0xffc53d
         case .hello: 0xffd98a
         case .week: 0xff9db5
         case .month: 0x9a8bf0
@@ -301,6 +311,22 @@ struct StickerArt {
             pip(48, 58, 68, .focus)
             for (x, y, r) in [(79, 62, 4), (84, 49, 5.5), (77, 37, 3.5), (18, 44, 4), (22, 33, 2.6)] as [(CGFloat, CGFloat, CGFloat)] { g.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.85)), lineWidth: 2) }
             line("M14 100Q8 88 15 80T14 66M86 100Q92 90 85 82", 0x2f6f5c, 5)
+        case .sweat:
+            var d = g; d.translateBy(x: 50, y: 55); d.rotate(by: .degrees(-24))
+            func bar(_ x: CGFloat, _ h: CGFloat, _ w: CGFloat, _ c: UInt32) { d.fill(Path(roundedRect: CGRect(x: x - w / 2, y: -h / 2, width: w, height: h), cornerRadius: 4), with: .color(Color(c))) }
+            bar(0, 9, 62, 0xffffff); for s: CGFloat in [-1, 1] { bar(s * 21, 42, 11, 0xef6f8f); bar(s * 32, 28, 9, 0xc94e70) }
+            for (x, y, k) in [(24, 27, 1.0), (40, 19, 0.7), (74, 80, 0.8)] as [(CGFloat, CGFloat, CGFloat)] { var w = g; w.translateBy(x: x, y: y); w.scaleBy(x: k, y: k); w.fill(Path(svg: "M0 -11Q10 4 0 8Q-10 4 0 -11Z"), with: .color(Color(0x3d9fd6))) }
+        case .run: pip(50, 48, 86, .focus) { $0.workout = .run }
+        case .lift: pip(50, 53, 84, .focus) { $0.workout = .lift }
+        case .bike: pip(50, 48, 86, .focus) { $0.workout = .bike }
+        case .three:
+            line("M36 42Q32 18 50 18Q68 18 64 42", ink, 9)
+            dot(50, 58, 27, ink); dot(41, 47, 6, 0x7a4a68); number("3", 59, 34, 0xffd166)
+        case .toned: pip(50, 52, 84) { $0.build = .toned; $0.flex = true }
+        case .strong: star(24, 26, 0.5, 0xffffff); star(76, 22, 0.6, 0xffffff); pip(50, 55, 84) { $0.build = .strong; $0.flex = true }
+        case .mighty:
+            for i in 0..<12 { var r = g; r.translateBy(x: 50, y: 50); r.rotate(by: .degrees(Double(i) * 30)); r.fill(Path(svg: "M0 0L-7 -70H7Z"), with: .color(Color(0xffe39a))) }
+            pip(50, 55, 86) { $0.build = .mighty; $0.flex = true; $0.hat = .crown }
         case .hello: pip(48, 54, 84, .wave)
         case .week:
             box(23, 25, 54, 52, 9, 0xffffff); box(23, 25, 54, 17, 9, 0xc62f63); box(23, 35, 54, 8, 0, 0xc62f63)
