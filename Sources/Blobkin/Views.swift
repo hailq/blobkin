@@ -104,7 +104,9 @@ struct Header: View {
         case .happy:
             if let day = Together.special { return (day.title, day.text) }
             return s.limits.isEmpty && s.active.isEmpty ? ("Hello!", "Start Claude Code or Codex and I’ll watch.") : ("All calm!", "A good time for something big.")
-        case .focus: return ("Shh, we’re working", "Nothing needs you right now.")
+        case .focus:
+            let title = switch store.workout { case .run: "On the run!"; case .lift: "One more rep!"; case .bike: "Pedal, pedal!"; case nil: "Shh, we’re working" }
+            return (title, "Nothing needs you right now.")
         case .wave: return ("Over here!", store.waiting == 1 ? "Someone has a question for you." : "\(store.waiting) sessions need you.")
         case .cheer: return ("We did it!", "Finished and ready to look at.")
         case .hungry: return ("Getting hungry…", store.hungryWords)
@@ -121,7 +123,7 @@ struct Header: View {
                 Canvas { g, s in Scene(night: sky.night, weather: sky.now, time: alive ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, s) }
             }
             HStack(spacing: 0) {
-                LivePip(store: store, sky: sky, booped: booped, dizzy: dizzy, moving: !still, headroom: 16)
+                LivePip(store: store, sky: sky, gym: store.gym, booped: booped, dizzy: dizzy, moving: !still, headroom: 16)
                 .frame(width: 142, height: 152)
                 .contentShape(Rectangle())
                 .onTapGesture {

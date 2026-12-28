@@ -7,7 +7,7 @@ import UserNotifications
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let focus = "focus", askedNotify = "askedNotify", askedHelper = "askedHelper", askedUpdates = "askedUpdates"
-    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet"
+    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build"
     /// `drags` once someone knows how to shoo Pip.
     static let knowsShaking = 9
     /// The step of the first run, past the last one when it is over.
@@ -27,7 +27,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     @Published var notificationsBlocked = false
     var onChange: () -> Void = {}
 
-    let sky: Sky, focus: Focus, updates: Updates
+    let sky: Sky, focus: Focus, updates: Updates, gym: Gym
     private var demo: Snapshot?
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
@@ -51,6 +51,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         })
         focus = Focus(keep: demo == nil)
         updates = Updates(demo: demo != nil, fixed: option("--update"))
+        gym = Gym(keep: demo == nil)
         super.init()
         snapshot = demo
         updates.onChange = { [weak self] in self?.objectWillChange.send(); self?.onChange() }
@@ -181,10 +182,16 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         guard var s = snapshot else { return .nap }
         s.sessions = visible
         let mood = Mood(s, now: now)
+        if gym.trying, mood != .wave, focus.timer == nil { return .focus }
         // Questions always win. Everything else waits until the focus timer is done.
         if mood == .wave { return mood }
         return focus.timer != nil ? .focus : focus.finished != nil ? .cheer : mood
     }
+
+    /// What Pip trains right now. While someone focuses with the timer it stays at the desk, too.
+    var workout: Workout? { mood == .focus && focus.timer == nil ? gym.workout : nil }
+    /// A long piece of work was finished: time to show some muscle.
+    var victory: Bool { mood == .cheer && focus.finished == nil && visible.contains { Muscle.counts($0) && now - $0.since < Mood.celebration } }
 
     static func key(_ s: Session) -> String { "\(s.id)@\(Int(s.since))" }
     func dismiss(_ s: Session) { dismissed.insert(Self.key(s)); onChange() }

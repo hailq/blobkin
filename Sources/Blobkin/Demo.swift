@@ -51,6 +51,31 @@ enum Demo {
             }
         }.frame(width: 1800, height: 1260).background(Color(0xe9e4f0)))
         save(rep(sheet.nsImage!), "friends")
+        // Every build, workout and friend.
+        let gym = ImageRenderer(content: Canvas { g, _ in
+            for (row, f) in Friend.allCases.enumerated() { for (y, b) in Build.allCases.enumerated() {
+                func put(_ x: Int, _ m: Mood, _ change: (inout Blob) -> Void = { _ in }) {
+                    var p = Blob(friend: f, mood: m, coat: [.mint, .pink, .lilac, .sky][y], build: b); change(&p)
+                    p.draw(g, in: CGRect(x: x * 150 + 5, y: (row * 4 + y) * 145 + 5, width: 140, height: 135))
+                }
+                put(0, .happy); put(1, .focus); put(2, .focus) { $0.workout = .run }; put(3, .focus) { $0.workout = .lift }; put(4, .focus) { $0.workout = .bike }; put(5, .happy) { $0.flex = true }
+                put(6, .cheer); put(7, .wave); put(8, .nap); put(9, .focus) { $0.workout = Workout.allCases[y % 3]; $0.hat = [.wizard, .crown, .party, .beanie][y] }
+                put(10, .happy) { $0.hat = .beanie; $0.weather = Weather(kind: .snow, celsius: -2, day: true, at: Date()) }; put(11, .focus) { $0.workout = .lift; $0.time = 0.1 }
+            } }
+        }.frame(width: 1800, height: 1740).background(Color(0xe9e4f0)))
+        save(rep(gym.nsImage!), "gym")
+        // The motion, twelve moments of each round, and how long the pictures for the desktop take.
+        let film = ImageRenderer(content: Canvas { g, _ in
+            for (y, w) in Workout.allCases.enumerated() { for x in 0..<12 {
+                Blob(mood: .focus, coat: .mint, time: Double(x) / 12 * w.seconds, blink: false, build: .strong, workout: w).draw(g, in: CGRect(x: x * 150, y: y * 145 + 5, width: 150, height: 140))
+            } }
+        }.frame(width: 1800, height: 440).background(Color(0xe9e4f0)))
+        save(rep(film.nsImage!), "film")
+        for w in Workout.allCases {
+            let t = Date()
+            for i in 0..<w.frames { _ = Blob(mood: .focus, coat: .mint, time: Double(i) / Double(w.frames) * w.seconds, blink: false, build: .strong, workout: w).image(Pet.size, scale: 2, headroom: Pet.headroom) }
+            print("\(w.rawValue): \(w.frames) pictures in \(Int(Date().timeIntervalSince(t) * 1000)) ms, \(Int(Double(w.frames) / w.seconds)) a second")
+        }
         // Many kinds of weather, by day and by night.
         func w(_ k: Weather.Kind, _ feels: Double, _ humidity: Double, _ cover: Double, _ wind: Double, _ strength: Double = 0.6, aqi: Int = 40) -> Weather {
             Weather(kind: k, celsius: feels, day: true, at: Date(), feels: feels, humidity: humidity, cover: cover, wind: wind, strength: strength, air: Air(aqi: aqi, at: Date()))

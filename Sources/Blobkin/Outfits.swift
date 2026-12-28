@@ -77,13 +77,13 @@ enum Gear {
     private static func shades(_ w: Weather, _ mood: Mood) -> Bool { w.day && mood == .happy && w.kind == .sun && Scenery(w).gray < 0.4 }
     /// Changes when the clothes do, so the desktop pet knows when to draw again.
     static func worn(_ w: Weather?, _ mood: Mood) -> String { w.map { "\($0.chilly) \($0.wet) \(shades($0, mood)) \($0.air?.mask == true)" } ?? "" }
-    static func draw(_ w: Weather, friend: Friend, mood: Mood, _ g: Pen, eating: Bool = false) {
+    static func draw(_ w: Weather, friend: Friend, mood: Mood, _ g: Pen, eating: Bool = false, busy: Bool = false) {
         func fill(_ d: String, _ c: UInt32) { g.fill(Path(svg: d), with: .color(Color(c))) }
         if w.chilly {
             fill("M126 160L132 190H152L144 156Z", 0xc94e70)
             fill("M36 142Q100 172 164 142L166 158Q100 188 34 158Z", 0xef6f8f)
         }
-        if w.wet {
+        if w.wet, !busy { // no hand free
             g.stroke(Path(svg: "M182 160V26"), with: .color(Color(0x7a4a68)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
             fill("M84 30Q96 -26 160 -20Q224 -14 214 44Q198 30 182 40Q160 22 138 32Q112 18 84 30Z", 0xef6f8f)
             fill("M160 -20Q218 -14 214 44Q198 30 182 40Q186 0 160 -20Z", 0xc94e70)
@@ -159,6 +159,7 @@ struct Outfits: View {
                     CoatPicker(store: store)
                 }
                 FriendPicker(store: store)
+                BuildPicker(store: store, gym: store.gym)
                 Text("\(days == 1 ? "Our first day together" : "\(days) days together"). New hats come with days, never with tokens.")
                     .font(.pip(12)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true)
                 Switch("Special days", Together.special != nil ? "I’m dressed up today. Then I wear your hat again" : "I dress up for holidays and my birthday",
@@ -168,7 +169,7 @@ struct Outfits: View {
                         let locked = h.day > days
                         Button { hat = h } label: {
                             VStack(spacing: 1) {
-                                Canvas { g, s in Blob(friend: friend, mood: .happy, coat: coat, hat: h).draw(g, in: CGRect(origin: .zero, size: s)) }.frame(height: 78).opacity(locked ? 0.35 : 1)
+                                Canvas { g, s in Blob(friend: friend, mood: .happy, coat: coat, hat: h, build: store.gym.build).draw(g, in: CGRect(origin: .zero, size: s)) }.frame(height: 78).opacity(locked ? 0.35 : 1)
                                 Text(h.title).font(.pip(12, .semibold))
                                 Text(locked ? "In \(h.day - days) day\(h.day - days == 1 ? "" : "s")" : hat == h ? "Wearing it" : " ").font(.pip(11)).foregroundStyle(Look.soft)
                             }

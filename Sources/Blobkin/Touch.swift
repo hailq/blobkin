@@ -7,6 +7,10 @@ enum Touch {
     struct Pose { var x = 0.0, y = 0.0, turn = 0.0, wide = 1.0, tall = 1.0 }
     struct Move {
         var seconds: Double, stiff = false, blinks = false, poses: [Pose]
+        /// Lands on another machine.
+        static let swap = Move(seconds: 0.45, poses: [Pose(wide: 0.7, tall: 0.6), Pose(y: 12, wide: 0.96, tall: 1.08), Pose(wide: 1.06, tall: 0.93), Pose()])
+        /// Two proud pumps.
+        static let pump = Move(seconds: 1.1, poses: [Pose(), Pose(wide: 1.06, tall: 0.95), Pose(wide: 0.99, tall: 1.03), Pose(wide: 1.07, tall: 0.95), Pose(tall: 1.02), Pose()])
         /// Turns over in its sleep.
         static let stir = Move(seconds: 0.9, poses: [Pose(), Pose(wide: 1.03, tall: 0.94), Pose(turn: -2), Pose(turn: 2), Pose()])
     }

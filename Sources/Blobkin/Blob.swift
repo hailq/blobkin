@@ -78,12 +78,16 @@ struct Blob {
     var lean = 0.0
     /// In the air there is no shadow under the feet.
     var aloft = false
+    var build = Build.soft, workout: Workout? = nil
+    /// Shows its muscles.
+    var flex = false
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
 
     func draw(_ context: GraphicsContext, in rect: CGRect) { draw(Pen(context), in: rect) }
 
     private func draw(_ context: Pen, in rect: CGRect) {
+        let workout = tiny || dizzy || mouth != nil || lean != 0 || mood != .focus ? nil : workout, build = tiny ? .soft : build, phase = workout?.phase(time) ?? 0
         let box = tiny ? friend.tinyBox : Self.box, k = min(rect.width / box.width, rect.height / box.height)
         var g = context
         g.translateBy(x: rect.midX - box.midX * k, y: rect.midY - box.midY * k)
@@ -114,6 +118,7 @@ struct Blob {
         func squash(_ x: CGFloat, _ y: CGFloat) { a.translateBy(x: 100, y: 178); a.scaleBy(x: x, y: y); a.translateBy(x: -100, y: -178) }
         let round = dizzy ? (time ?? 0) / Self.spin * 2 * .pi : 0
         if dizzy { a.translateBy(x: 100, y: 178); a.rotate(by: .degrees((weather?.wet == true ? 2 : 6) * sin(round))); a.translateBy(x: -100, y: -178) }
+        else if let workout { workout.place(&a, phase) }
         else if hop > 0 { a.translateBy(x: 0, y: -40 * sin(hop * .pi)) }
         else {
             switch mood {
@@ -124,11 +129,25 @@ struct Blob {
         }
         if mood == .nap { squash(1.1, 0.71) }
 
-        func arm(_ c: Pen, _ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) {
+        func arm(_ c: Pen, _ from: CGFloat, _ y1: CGFloat, _ to: CGFloat, _ y2: CGFloat) {
+            // Broad shoulders carry the arms further out.
+            let out = build.wide * (from < 100 ? -1 : 1), x1 = from + out, x2 = to + out * 0.6
             let q = "M\(x1) \(y1)Q\((x1 + x2) / 2 + (x2 > 100 ? 8 : -8)) \((y1 + y2) / 2 + 8) \(x2) \(y2)"
-            line(c, q, x1 < 100 ? coat.body : coat.shade, 17)
+            line(c, q, x1 < 100 ? coat.body : coat.shade, build.armWidth)
+            if build.biceps > 0 { let r = build.biceps; oval(c, x1 + (x2 - x1) * 0.35, y1 + (y2 - y1) * 0.35, r, r * 0.9, x1 < 100 ? coat.body : coat.shade) }
         }
-        if [.happy, .hungry].contains(mood), mouth != .munch { arm(a, 38, 130, 18, 152); arm(a, 162, 130, 182, 152) }
+        /// Bent up, with a ball of muscle.
+        func flexed() {
+            for side: CGFloat in [-1, 1] {
+                let c = side < 0 ? coat.body : coat.shade, x: (CGFloat) -> CGFloat = { 100 + side * $0 }, big = max(12, build.biceps * 1.15)
+                line(a, "M\(x(62 + build.wide)) 122L\(x(90 + build.wide * 0.4)) 112L\(x(84)) 74", c, build.armWidth)
+                oval(a, x(78 + build.wide * 0.6), 104, big, big * 0.85, c)
+            }
+        }
+        let flex = flex && !tiny && !dizzy && mouth == nil && lean == 0 && workout == nil && [.happy, .hungry, .cheer].contains(mood)
+        if let workout { workout.behind(g, a, phase, coat: coat, build: build, arm: arm) }
+        else if flex { flexed() }
+        else if [.happy, .hungry].contains(mood), mouth != .munch { arm(a, 38, 130, 18, 152); arm(a, 162, 130, 182, 152) }
 
         if friend == .cat {
             var tail = a
@@ -139,12 +158,21 @@ struct Blob {
         }
         if robot, [.none, .flower, .hearts].contains(hat) { line(a, "M100 46V24", coat.shade, 7 * bold); oval(a, 100, 20, 10, 10, Color(0xff7a9c)) }
 
-        let body = Path(svg: friend.outline)
+        var body = Path(svg: friend.outline)
+        if let c = build.chest, mood != .nap { body.addPath(Path(svg: c)) }
+        if flex {
+            // A soft edge, or the arm would melt into the body.
+            var edge = a
+            let w = build.wide, up = Path(svg: "M\(38 - w) 122L\(10 - w * 0.4) 112L16 74").strokedPath(StrokeStyle(lineWidth: build.armWidth, lineCap: .round, lineJoin: .round))
+            edge.clip(to: up)
+            edge.stroke(body, with: .color(coat.shade), lineWidth: 9)
+        }
         a.fill(body, with: .color(coat.body))
         do {
             var c = a
             c.clip(to: body)
             c.fill(Path(svg: "M126 20Q170 110 112 190H200V20Z"), with: .color(coat.shade.opacity(0.5)))
+            if mood != .focus || workout != nil, mood != .nap { build.lines(c, coat.shade) }
             c.translateBy(x: 68, y: 58); c.rotate(by: .degrees(-28))
             oval(c, 0, 0, 20, 9, coat.light)
         }
@@ -154,7 +182,7 @@ struct Blob {
             w.translateBy(x: 160, y: 122); w.rotate(by: .degrees(24 * wave(0.8))); w.translateBy(x: -160, y: -122)
             arm(w, 160, 122, 188, 72)
         }
-        if mood == .cheer { arm(a, 40, 118, 14, 68); arm(a, 160, 118, 186, 68) }
+        if mood == .cheer, !flex { arm(a, 40, 118, 14, 68); arm(a, 160, 118, 186, 68) }
 
         if robot { a.fill(Path(roundedRect: CGRect(x: 46, y: 72, width: 108, height: 74), cornerRadius: 24), with: .color(ink)) }
         if friend == .cat, !tiny { line(a, "M40 112l-22-5M40 124l-22 3M160 112l22-5M160 124l22 3", ink, 3) }
@@ -190,6 +218,12 @@ struct Blob {
                 }
             }
             if left > 0.1 { line(a, "M38 128Q50 146 78 148", coat.shade, 21); arm(a, 38, 128, 78, 148); arm(a, 162, 128, 124, 148) }
+        } else if workout == .lift {
+            line(a, "M66 92l18 6M134 92l-18 6", face, 5)
+            if Workout.strains(phase) { line(a, "M68 102l14 5l-14 5M132 102l-14 5l14 5", face, 5) } else { open(107, 7) }
+            line(a, "M88 127q4-6 8 0q4 6 8 0q4-6 8 0", face, 5)
+        } else if workout != nil {
+            open(102, 9); a.fill(Path(svg: "M88 116h24q-2 14-12 14q-10 0-12-14Z"), with: .color(face))
         } else { switch mood {
         case .happy: open(102, 9); line(a, "M88 119q12 12 24 0", face, 5.5 * bold)
         case .focus:
@@ -207,7 +241,9 @@ struct Blob {
             a.fill(Path(svg: "M150 58q14 18 0 22q-14-4 0-22Z"), with: .color(Color(0x6fb6f2)))
         case .nap: arcs(10); line(a, "M95 124q5 5 10 0", face, 5.5 * bold)
         } }
-        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil ? .cheer : mood, a, eating: mouth != nil) } } // no sunglasses over the spirals
+        if let workout { workout.before(g, a, phase, coat: coat, arm: arm) }
+        if !tiny, hat == .none, workout != nil || flex { Workout.band(a, body) }
+        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil ? .cheer : mood, a, eating: mouth != nil, busy: workout != nil || flex) } } // no sunglasses over the spirals
         if dizzy, !tiny {
             for i in 0..<4 {
                 let w = round + Double(i) * .pi / 2

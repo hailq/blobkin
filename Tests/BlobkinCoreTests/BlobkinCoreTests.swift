@@ -520,4 +520,52 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertEqual(link(id, .codexApp), "codex://threads/" + id)
         XCTAssertNil(link("unknown", .claudeApp)); XCTAssertNil(link("/some/log.jsonl", .codexApp)); XCTAssertNil(link(id, .terminal)); XCTAssertNil(link(id, nil))
     }
+
+    func testCoach() {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        func s(_ id: String, _ detail: String, _ state: Session.State = .working, last: Millis = t0) -> Session { Session(id: id, provider: .claude, project: id, state: state, detail: detail, since: t0, last: last) }
+        func pick(_ d: String) -> Workout? { var c = Coach(); return c.pick([s("a", d)], at: t) }
+        XCTAssertEqual(["Running commands", "Editing files", "Searching", "Searching the web", "Reading files", "Thinking"].map(pick), [.run, .lift, .bike, .bike, nil, nil])
+        var c = Coach()
+        XCTAssertNil(c.pick([], at: t)); XCTAssertNil(c.pick([s("a", "Editing files", .finished)], at: t))
+        XCTAssertEqual(c.pick([s("a", "Editing files")], at: t), .lift)
+        XCTAssertEqual(c.pick([s("a", "Running commands")], at: t + 29), .lift); XCTAssertEqual(c.pick([s("a", "Running commands")], at: t + 31), .run)
+        XCTAssertEqual(c.pick([s("a", "Reading files")], at: t + 40), .run); XCTAssertNil(c.pick([s("a", "Reading files")], at: t + 70)); XCTAssertNil(c.pick([s("a", "Editing files")], at: t + 80))
+        // The session that moved last decides, and a pause starts afresh.
+        c = Coach(); XCTAssertEqual(c.pick([s("a", "Editing files", last: t0), s("b", "Searching", last: t0 + 1)], at: t), .bike)
+        XCTAssertNil(c.pick([], at: t + 1)); XCTAssertEqual(c.pick([s("a", "Editing files")], at: t + 2), .lift)
+        // Codex only says "Working": all three come up over time, one for five minutes.
+        XCTAssertEqual(Set((0..<3).compactMap { i in var c = Coach(); return c.pick([s("x", "Working")], at: t + Double(i) * 300) }).count, 3)
+    }
+    func testMuscle() throws {
+        func s(_ id: String, _ end: Millis, took: Millis? = 10 * minute, _ state: Session.State = .finished) -> Session { Session(id: id, provider: .codex, project: id, state: state, detail: "", since: end, last: end, took: took) }
+        let noon = startOfDay(t0, back: 0) + 12 * hour
+        var m = Muscle()
+        m.train([s("a", noon, took: 9 * minute), s("b", noon, took: nil), s("c", noon, .working), s("d", noon - hour)], met: noon - minute, at: noon)
+        XCTAssertEqual(m.workouts, 0); XCTAssertEqual(m.missing, 3)
+        m.train([s("a", noon)], met: 0, at: noon); m.train([s("a", noon)], met: 0, at: noon + 1); m.train([s("a", noon + 900)], met: 0, at: noon + 1000)
+        XCTAssertEqual(m.workouts, 1) // the same end, told twice
+        m.train([s("a", noon + 11 * minute)], met: 0, at: noon + 12 * minute); XCTAssertEqual(m.workouts, 2); XCTAssertNil(m.news)
+        // Three a day. The ones after that do not come back tomorrow.
+        let many = ["e", "f", "g"].map { s($0, noon + hour) }
+        m.train(many, met: 0, at: noon + 2 * hour)
+        XCTAssertEqual(m.workouts, 3); XCTAssertEqual(m.today(at: noon + 2 * hour), 3); XCTAssertEqual(m.build, .toned); XCTAssertEqual(m.news, .toned)
+        m.show(); XCTAssertNil(m.news)
+        XCTAssertEqual(m.today(at: noon + day), 0); m.train(many, met: 0, at: noon + day); XCTAssertEqual(m.workouts, 3)
+        m.train([s("h", noon + day)], met: 0, at: noon + day); XCTAssertEqual(m.workouts, 4); XCTAssertEqual(m.today(at: noon + day), 1)
+        // It survives a restart.
+        let kept = try JSONDecoder().decode(Muscle.self, from: JSONEncoder().encode(m)); XCTAssertEqual(kept, m)
+        // Today and the day after a workout are free. Then every whole day off costs one, once.
+        for (after, left) in [(1.0, 4), (1.4, 4), (2, 4), (3, 3), (3.4, 3), (5, 1), (40, 0)] { m.train([], met: 0, at: noon + after * day); XCTAssertEqual(m.workouts, left, "\(after)") }
+        XCTAssertEqual(m.build, .soft); XCTAssertEqual(m.shown, .soft)
+        // A long break before a workout is paid first, and the build it reaches again is news again.
+        var b = Muscle(workouts: 4)
+        b.train([s("p", noon)], met: 0, at: noon); XCTAssertEqual(b.workouts, 5)
+        b.train([s("q", noon + 4 * day)], met: 0, at: noon + 4 * day); XCTAssertEqual(b.workouts, 3); XCTAssertEqual(b.news, .toned)
+        // Finished yesterday, heard of today: yesterday was no day off.
+        b.train([s("r", noon + 5 * day)], met: 0, at: noon + 6 * day); XCTAssertEqual(b.workouts, 4); XCTAssertEqual(b.today(at: noon + 6 * day), 0)
+        // Saved by the first preview, without the field for days off.
+        XCTAssertEqual(try JSONDecoder().decode(Muscle.self, from: Data(#"{"day":1,"shown":0,"count":1,"seen":{},"workouts":1}"#.utf8)).workouts, 1)
+        XCTAssertEqual([0, 2, 3, 9, 10, 24, 25, 900].map(Build.after), [.soft, .soft, .toned, .toned, .strong, .strong, .mighty, .mighty]); XCTAssertNil(Muscle(workouts: 25).missing)
+    }
 }

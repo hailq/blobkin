@@ -33,7 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(pressed)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.imagePosition = .imageLeading
-        store.onChange = { [weak self] in self?.updateIcon(); self?.pet.update() }
+        store.onChange = { [weak self] in guard let self else { return }; store.gym.look(store); updateIcon(); pet.update() }
+        store.gym.onChange = { [weak self] in self?.store.objectWillChange.send(); self?.store.onChange() }
         pet.doorway = { [weak self] in self?.panel?.frame }
         store.onShow = { [weak self] in self?.close() }
         store.start()
@@ -136,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     case "finish": store.pretend(Demo.snapshot(.cheer))
                     case "low": store.pretend(Demo.snapshot(.hungry))
                     case "ask": store.pretend(Demo.snapshot(.wave))
+                    case "work": store.pretend(Demo.snapshot(.focus))
                     case "calm": store.pretend(Demo.snapshot(.happy))
                     case let d where d.hasPrefix("drag"):
                         // Carried to an x from the left side of the test screen, in half a second, like drag1130.

@@ -7,6 +7,7 @@ import SwiftUI
 struct LivePip: View {
     @ObservedObject var store: Store
     @ObservedObject var sky: Sky
+    @ObservedObject var gym: Gym
     var booped: Date?, dizzy = false, moving = true, fps = 30.0
     /// Free space above, so a hat is not cut off in a jump.
     var headroom: CGFloat = 0
@@ -21,7 +22,7 @@ struct LivePip: View {
         TimelineView(.animation(minimumInterval: 1 / fps, paused: !moving)) { time in
             Canvas { g, s in
                 let hop = booped.map { min(1, time.date.timeIntervalSince($0) / 0.5) } ?? 1
-                Blob(friend: friend, mood: dizzy ? .happy : store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0, hat: hat, weather: sky.now, dizzy: dizzy)
+                Blob(friend: friend, mood: dizzy || (hop < 1 && store.workout != nil) ? .happy : store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0, hat: hat, weather: sky.now, dizzy: dizzy, build: gym.build, workout: hop > 0 && hop < 1 ? nil : store.workout, flex: store.victory || (hop < 1 && gym.build > .soft))
                     .draw(g, in: CGRect(x: 0, y: headroom, width: s.width, height: s.height - headroom))
             }
         }
@@ -47,7 +48,7 @@ final class Pet: NSObject {
     private var talk: (say: Say, known: String?)?
     /// Which fact comes next while someone keeps clicking.
     private var turn = 0, boops = 0, chatting = false
-    private var spin = Spin(), dizzy = false
+    private var spin = Spin(), dizzy = false, flexing = false, flexes = 0, machine: Workout?
     private var tummy = Tummy(), mouth: Blob.Mouth?
     private(set) var treat: Treat?
     private var shake = Shake(), lastPoint: CGPoint?, shooed = Date.distantPast, travelling = false
@@ -112,6 +113,7 @@ final class Pet: NSObject {
         if hungry, !wasHungry, edge == nil { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
         greet()
+        grow()
         speak()
     }
 
@@ -154,6 +156,22 @@ final class Pet: NSObject {
         case .finished(let k): guard let d = done.first(where: { Store.key($0) == k }) else { return }; say(finished(d), for: 8)
         case .low(let words): say(Say(text: "Psst. \(words)"), for: 8)
         }
+    }
+
+    /// A new build: Pip shows it once, when someone is there and nothing else is going on.
+    private func grow() {
+        guard let b = store.gym.muscle.news, question == nil, talk == nil, words == nil, !peeks, !travelling, !carried, store.focus.timer == nil, !UserDefaults.standard.bool(forKey: Key.quiet),
+              Self.idle < Absence.back else { return }
+        store.gym.shown()
+        guard store.gym.build == b else { return } // someone wants Pip to stay as it is
+        flex(for: 6)
+        say(Say(title: "Look at me!", text: b == .mighty ? "I’m mighty now. Thank you, coach!" : "All that training. I’m \(b.title.lowercased()) now!"), for: 7)
+    }
+    private func flex(for seconds: Double) {
+        flexing = true; flexes += 1
+        let mine = flexes
+        paint()
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in guard let self, flexes == mine else { return }; flexing = false; paint() }
     }
 
     /// Once on a special day, when someone is at the Mac and nothing else is going on.
@@ -208,7 +226,9 @@ final class Pet: NSObject {
     }
 
     /// Only Pip itself takes clicks. Everything around it, like the room for hats, belongs to the window behind.
-    func aim(_ at: CGPoint = NSEvent.mouseLocation, now: Date = Date()) {
+    func aim(_ given: CGPoint? = nil, now: Date = Date()) {
+        // In tests only the pretend pointer counts. Together with the real one it would look like shaking.
+        guard let at = given ?? (Self.testing ? lastPoint : NSEvent.mouseLocation) else { return }
         guard let body, let view, !view.held, !travelling else { return }
         func on(_ p: CGPoint) -> Bool { view.touches(CGPoint(x: p.x - body.frame.minX, y: p.y - body.frame.minY)) }
         let past = !on(at)
@@ -227,8 +247,12 @@ final class Pet: NSObject {
 
     private func paint() {
         let u = UserDefaults.standard
-        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: travelling || carried)
-        view?.show(blob, moving: lively && seen && !onTheMove && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
+        // Muscles come out at rest, and at the machines only for a proper boop.
+        let moment = flexing && !dizzy && mouth == nil && tilt == nil, busy = travelling || carried
+        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil || moment ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: busy, build: tilt != nil ? .soft : store.gym.build, workout: busy ? nil : store.workout, flex: moment || store.victory)
+        let now = blob.mood == .focus && !busy ? blob.workout : nil
+        view?.show(blob, moving: lively && seen && !onTheMove && !moment && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
+        if now != machine { machine = now; if lively, seen, !onTheMove, !moment { view?.play(.swap) } }
         aim()
     }
 
@@ -308,12 +332,15 @@ final class Pet: NSObject {
         if peeks { comeOut(); return }
         let friend = Friend.chosen, asleep = store.mood == .nap
         if twirl() { return }
-        if lively { view?.play(asleep ? .stir : Touch.move(friend, spot)) }
+        // Strong friends like to show it, every other time.
+        let proud = !asleep && spot == .face && boops % 2 == 0 && store.mood != .wave && store.gym.build > .soft
+        if proud { flex(for: 1.8) }
+        if lively { view?.play(asleep ? .stir : proud ? .pump : Touch.move(friend, spot)) }
         var s = store.snapshot
         s?.sessions = store.visible
         let facts = s.map { Smalltalk.facts($0, now: store.now, weather: store.sky.now, fahrenheit: usesFahrenheit, focus: store.focus.left) { refill($0, now: store.now) } } ?? []
         turn = chatting ? turn + 1 : 0
-        let word = asleep ? "Five more minutes…" : Touch.word(friend, spot, boops), i = turn % (facts.count + 1)
+        let word = asleep ? "Five more minutes…" : proud ? Build.brag(boops / 2) : Touch.word(friend, spot, boops), i = turn % (facts.count + 1)
         boops += 1
         if i < facts.count {
             let f = facts[i], button = f.offer.map { $0 == .open ? "Open Blobkin" : f.session.flatMap(store.app) != nil ? "Show me" : "Got it" }
@@ -520,6 +547,7 @@ final class Pet: NSObject {
         let m = NSMenu()
         m.addItem(withTitle: "Open Blobkin", action: #selector(openWindow), keyEquivalent: "").target = self
         store.focus.addItems(to: m)
+        store.gym.addItems(to: m)
         if !peeks { m.addItem(withTitle: "Move Over", action: #selector(moveOver), keyEquivalent: "").target = self }
         if !peeks { m.addItem(withTitle: treat == nil ? "Give a Cookie" : "Put the Cookie Away", action: #selector(cookie), keyEquivalent: "").target = self }
         m.addItem(withTitle: "Hide from the Desktop", action: #selector(hide), keyEquivalent: "").target = self
@@ -629,7 +657,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.lean) \(blob.aloft) \(blob.mouth.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
+        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.lean) \(blob.aloft) \(blob.build) \(blob.flex) \(blob.workout.map { $0.rawValue } ?? "desk") \(blob.mouth.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
         guard new != look else { return }
         look = new; worn = blob.hat != .none && blob.hat != .flower
         // One loop per mood. Most go up and come back the same way, so half of it is enough.
@@ -653,6 +681,9 @@ final class PetView: NSView {
         } else if blob.mouth == .munch {
             pictures = (0..<32).compactMap { paint(Double($0) / 32 * Blob.meal, blink: false) }
             play.values = pictures; play.duration = Blob.meal
+        } else if let w = blob.workout, blob.mood == .focus {
+            pictures = (0..<w.frames).compactMap { paint(Double($0) / Double(w.frames) * w.seconds, blink: false) }
+            play.values = pictures; play.duration = w.seconds
         } else if blob.mood == .nap {
             // Breath and the drifting z have their own rhythm. 2.6 seconds keeps the z smooth, the breath nearly so.
             pictures = (0..<21).compactMap { paint(Double($0) / 21 * 2.6) }
