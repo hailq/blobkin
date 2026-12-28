@@ -90,6 +90,10 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
                 self.scanning = false
                 self.snapshot = s
                 self.announce(s)
+                // Back to work on time, not only with the next slow tick.
+                if self.mood == .cheer, let last = self.visible.filter({ $0.state == .finished }).map(\.since).max(), case let rest = Mood.quickCheer - (s.at - last), rest > 0 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + rest / 1000 + 0.2) { [weak self] in self?.refresh() }
+                }
                 self.onChange()
                 if self.again { self.again = false; self.refresh() }
             } }

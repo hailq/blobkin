@@ -140,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     case "low": store.pretend(Demo.snapshot(.hungry))
                     case "ask": store.pretend(Demo.snapshot(.wave))
                     case "work": store.pretend(Demo.snapshot(.focus))
+                    case "after": store.pretend(Demo.after())
                     case "calm": store.pretend(Demo.snapshot(.happy))
                     case let d where d.hasPrefix("drag"):
                         // Carried to an x from the left side of the test screen, in half a second, like drag1130.

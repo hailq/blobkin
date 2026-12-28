@@ -324,6 +324,9 @@ final class BlobkinCoreTests: XCTestCase {
         let empty = snapshot([.working], [limit(2), refilled, week(100)])
         XCTAssertEqual(Mood(empty, now: t0), .hungry); XCTAssertEqual(empty.hungriest(at: t0)?.provider, .codex); XCTAssertEqual(empty.hungriest(at: t0)?.left, 0)
         XCTAssertEqual(Mood(snapshot([.finished]), now: t0 + minute), .cheer)
+        // While others work, the cheer is short.
+        XCTAssertEqual(Mood(snapshot([.finished, .working]), now: t0 + 19_000), .cheer); XCTAssertEqual(Mood(snapshot([.finished, .working]), now: t0 + 21_000), .focus)
+        XCTAssertEqual(Mood(snapshot([.finished]), now: t0 + 11 * minute), .happy)
         XCTAssertEqual(Mood(snapshot([.finished]), now: t0 + hour), .happy)
     }
 

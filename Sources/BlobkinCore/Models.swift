@@ -89,12 +89,15 @@ public enum Mood: String, CaseIterable, Sendable {
 
     /// How long Blobkin celebrates a finished session.
     public static let celebration: Millis = 10 * minute
+    /// Shorter while others still work, so Pip goes back to training.
+    public static let quickCheer: Millis = 20_000
 
     public init(_ s: Snapshot, now: Millis) {
+        let cheer = s.sessions.contains { $0.state == .working } ? Self.quickCheer : Self.celebration
         let left = s.active.compactMap { s.tightest($0, at: now)?.left(at: now) }
         if s.sessions.contains(where: { $0.state == .needs && !$0.limitReached }) { self = .wave }
         else if !left.isEmpty, left.allSatisfy({ $0 < 1 }) { self = .nap }
-        else if s.sessions.contains(where: { $0.state == .finished && now - $0.since < Self.celebration }) { self = .cheer }
+        else if s.sessions.contains(where: { $0.state == .finished && now - $0.since < cheer }) { self = .cheer }
         else if s.hungriest(at: now) != nil { self = .hungry }
         else if s.sessions.contains(where: { $0.state == .working }) { self = .focus }
         else { self = .happy }

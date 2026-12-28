@@ -15,7 +15,7 @@ enum Demo {
         case .focus, .hungry: sessions = [work, s("billing-api", .working, "Working", 21, .codex)]
         case .wave: sessions = [s("storefront", .needs, "Wants to run a command", 3), work]
         case .cheer:
-            var done = s("mobile-app", .finished, "Finished", 1, .codex)
+            var done = s("mobile-app", .finished, "Finished", 0.2, .codex)
             done.took = 12 * minute
             sessions = [work, done]
         }
@@ -28,6 +28,12 @@ enum Demo {
         ], week: week, projects: [("billing-api", 620_000), ("docs-site", 540_000), ("mobile-app", 430_000)].map { ProjectTokens(name: $0.0, output: $0.1) }, active: [.claude, .codex])
     }
 
+    /// Finished a minute ago, and another session goes on.
+    static func after() -> Snapshot {
+        var s = snapshot(.cheer)
+        for i in s.sessions.indices where s.sessions[i].state == .finished { s.sessions[i].since -= minute }
+        return s
+    }
     /// What happened while nobody was there.
     static func busy(now: Millis = Date().timeIntervalSince1970 * 1000) -> Snapshot {
         var s = snapshot(.wave, now: now)

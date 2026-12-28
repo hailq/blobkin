@@ -288,7 +288,7 @@ final class Pet: NSObject {
         if store.focus.timer != nil || peeks { return nil }
         if let t = store.focus.finished { return Say(title: Focus.doneTitle, text: Focus.done(t), button: "Got it") }
         // Quiet mode keeps only the questions.
-        if !UserDefaults.standard.bool(forKey: Key.quiet), store.mood == .cheer, let d = store.visible.first(where: { $0.state == .finished && !told.contains(Store.key($0)) }) { return finished(d) }
+        if !UserDefaults.standard.bool(forKey: Key.quiet), ![.wave, .nap].contains(store.mood), let d = store.visible.first(where: { $0.state == .finished && store.now - $0.since < Mood.celebration && !told.contains(Store.key($0)) }) { return finished(d) }
         if !UserDefaults.standard.bool(forKey: Key.quiet), let v = store.updates.ready, !store.updates.told { return Say(title: "I can learn new tricks!", text: "Blobkin \(v) is here.", button: "What’s new?") }
         return nil
     }
