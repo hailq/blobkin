@@ -666,4 +666,19 @@ final class BlobkinCoreTests: XCTestCase {
         b.train([s("b", noon + 2 * day)], met: 0, at: noon + 2 * day); XCTAssertNil(b.loss); XCTAssertEqual(b.news, .toned); b.show(); XCTAssertNil(b.loss)
         XCTAssertEqual(Muscle(workouts: 10).risk(at: noon), .toned); XCTAssertNil(Muscle(workouts: 11).risk(at: noon)); XCTAssertNil(Muscle().risk(at: noon))
     }
+
+    func testWhereTheMacIs() throws {
+        let hanoi = City(here: [nil, "", "Hanoi", "Ba Dinh"], region: ["Hanoi", "Vietnam", "Vietnam", nil], lat: 21.0285, lon: 105.8542)
+        XCTAssertEqual([hanoi.name, hanoi.region], ["Hanoi", "Vietnam"]); XCTAssertEqual([hanoi.lat, hanoi.lon], [21, 105.9]); XCTAssertEqual(hanoi.here, true)
+        XCTAssertTrue(OpenMeteo.weatherURL(hanoi).absoluteString.contains("latitude=21.0&longitude=105.9"))
+        // Across town is the same place, another city is not, and without names the position decides.
+        XCTAssertTrue(hanoi.same(as: City(here: ["Hanoi"], region: ["Vietnam"], lat: 20.95, lon: 105.75)))
+        XCTAssertFalse(hanoi.same(as: City(here: ["Hue"], region: ["Vietnam"], lat: 16.46, lon: 107.59)))
+        let nameless = City(here: [nil], region: [], lat: 21.04, lon: 105.86)
+        XCTAssertEqual(nameless.name, City.nameless); XCTAssertTrue(nameless.same(as: hanoi)); XCTAssertTrue(hanoi.same(as: nameless))
+        XCTAssertFalse(hanoi.same(as: City(here: [], region: [], lat: 16.46, lon: 107.59)))
+        // Cities from before are typed ones.
+        let old = try JSONDecoder().decode(City.self, from: Data(#"{"name":"London","region":"England","lat":51.51,"lon":-0.13}"#.utf8))
+        XCTAssertNil(old.here); XCTAssertEqual(try JSONDecoder().decode(City.self, from: JSONEncoder().encode(hanoi)), hanoi)
+    }
 }

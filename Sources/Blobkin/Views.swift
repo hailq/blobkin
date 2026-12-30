@@ -47,7 +47,7 @@ struct BlobkinWindow: View {
     static let size = CGSize(width: 340, height: 560)
 
     var body: some View {
-        Group { if !Welcome.over(welcome) && !store.isDemo { Welcome(store: store, step: $welcome) } else { pages } }
+        Group { if !Welcome.over(welcome) && (!store.isDemo || args.contains("--first-run")) { Welcome(store: store, step: $welcome) } else { pages } }
             .foregroundStyle(Look.ink)
             .background(Look.card)
             .frame(width: Self.size.width, height: Self.size.height)
@@ -193,6 +193,9 @@ struct Home: View {
     @AppStorage(Key.pet) private var pet = false
 
     var body: some View {
+        page.onAppear { sky.lookOnce() } // for people who had their first run before it could
+    }
+    private var page: some View {
         ScrollView {
             VStack(spacing: 8) {
                 if let w = sky.now, let c = sky.city { SkyCard(city: c, weather: w) }
@@ -477,7 +480,10 @@ struct Settings: View {
     @State private var login = LoginItem.on
 
     private var online: LocalizedStringKey {
-        switch (sky.city != nil, store.updates.on) {
+        // Apple tells the name of the place where the Mac is.
+        let by: LocalizedStringKey = store.updates.on ? "Online only for updates, from GitHub, and for weather where you are, by Apple and [Open-Meteo](https://open-meteo.com)." : "Only weather and air where you are go online, by Apple and [Open-Meteo](https://open-meteo.com)."
+        if sky.city?.here == true { return by }
+        return switch (sky.city != nil, store.updates.on) {
         case (false, false): "Blobkin never goes online."
         case (true, false): "Only weather and air are online, by [Open-Meteo](https://open-meteo.com)."
         case (false, true): "Only the update check goes online, to GitHub."

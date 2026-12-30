@@ -260,7 +260,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if testing { p.setFrameOrigin(CGPoint(x: -9000, y: 200)); p.orderFrontRegardless(); return }
         p.makeKeyAndOrderFront(nil)
         item.button?.highlight(pip == nil)
-        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
+        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated {
+            // The answer to macOS's question about the place is a click outside, too.
+            if let self, !self.store.sky.looking { self.close() }
+        } }
     }
 
     /// Drops the window completely, so nothing animates while it is closed.

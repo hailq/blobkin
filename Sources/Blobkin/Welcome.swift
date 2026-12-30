@@ -2,7 +2,7 @@ import BlobkinCore
 import SwiftUI
 
 /// The first run: meet Pip, look for Claude Code and Codex, let Pip out on the desktop, choose how Pip may call you.
-/// Nothing is switched on here without a click, and closing the window half way keeps the place.
+/// Nothing is switched on here without a click, here or in the question macOS asks about the place, and closing the window half way keeps the place.
 struct Welcome: View {
     /// 4 meant "over" up to 0.12, so it stays free.
     static let steps = [1, 2, 3, 5], done = 6
@@ -114,11 +114,11 @@ struct Welcome: View {
 
     private var call: some View {
         VStack(alignment: .leading, spacing: 12) {
+            CityPicker(sky: store.sky).onAppear { store.sky.lookOnce() }
             Switch("Notifications", store.notificationsBlocked ? "Turned off in \(macSettings), Notifications" : "A tap on the shoulder when a session needs you",
                    Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
             Switch("Open at login", "I’m there when your Mac starts", loginSwitch($login))
             if store.updates.possible { Switch("Updates", "I look for a new version once a day", Binding(get: { store.updates.on }, set: { store.updates.on = $0 })) }
-            CityPicker(sky: store.sky)
         }
     }
 

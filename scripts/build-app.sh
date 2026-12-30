@@ -36,6 +36,8 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleVersion</key><string>${BLOBKIN_BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>LSUIElement</key><true/>
+<key>NSLocationWhenInUseUsageDescription</key><string>Pip shows the weather and air where you are, and dresses for it. You can also type a city instead.</string>
+<key>NSLocationUsageDescription</key><string>Pip shows the weather and air where you are, and dresses for it. You can also type a city instead.</string>
 <key>SUFeedURL</key><string>${BLOBKIN_FEED:-https://hailq.github.io/blobkin/appcast.xml}</string>
 <key>SUPublicEDKey</key><string>9jTw89OklVwI0+idUY/8TmXBp8hWTE+BAHEnREMOtk8=</string>
 <key>SURequireSignedFeed</key><true/>
@@ -52,6 +54,7 @@ sign "$inside/Versions/B/Autoupdate"
 sign "$inside/Versions/B/Updater.app"
 sign "$inside"
 sign --identifier io.github.hailq.blobkin.helper "$app/Contents/Helpers/blobkin-helper"
-sign "$app"
+# The hardened runtime only lets an app ask for the location when its signature says so.
+sign --entitlements scripts/Blobkin.entitlements "$app"
 mkdir -p build && rm -rf build/Blobkin.app && mv "$app" build/Blobkin.app
 echo "Built build/Blobkin.app"

@@ -2,8 +2,28 @@ import Foundation
 
 public struct City: Codable, Equatable, Identifiable, Sendable {
     public var name: String, region: String, lat: Double, lon: Double
+    /// Found by the Mac instead of typed, so it follows when the Mac travels.
+    public var here: Bool?
     public var id: String { "\(name) \(region) \(lat) \(lon)" }
     public init(name: String, region: String, lat: Double, lon: Double) { self.name = name; self.region = region; self.lat = lat; self.lon = lon }
+
+    /// Where the Mac is: the first name there is, and the position rounded to about 10 km, which is plenty for the weather.
+    public init(here names: [String?], region: [String?], lat: Double, lon: Double) {
+        func real(_ s: String?) -> String? { s.flatMap { $0.isEmpty ? nil : $0 } }
+        let name = names.lazy.compactMap(real).first
+        self.init(name: name ?? Self.nameless, region: region.compactMap(real).filter { $0 != name }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", "),
+                  lat: lat.rounded(to: 10), lon: lon.rounded(to: 10))
+        here = true
+    }
+    /// When the position is known but not its name.
+    public static let nameless = "Where you are"
+    /// Whether a new look found the same place, so the weather can stay. A place without a name is compared by position.
+    public func same(as new: City) -> Bool { new.name == Self.nameless || name == Self.nameless ? lat == new.lat && lon == new.lon : name == new.name && region == new.region }
+}
+
+extension Double {
+    /// To steps of 1/n.
+    public func rounded(to n: Double) -> Double { (self * n).rounded() / n }
 }
 
 public struct Weather: Equatable, Sendable {
@@ -88,8 +108,8 @@ public struct Air: Equatable, Sendable {
     }
 }
 
-/// The only part of Blobkin that goes online, and only after someone picks a city.
-/// open-meteo.com needs no account. It gets the typed name once, then the city's position rounded to about 1 km.
+/// The only part of Blobkin that goes online, and only after someone picks a city or lets macOS tell where the Mac is.
+/// open-meteo.com needs no account. It gets a typed name once, then the city's position rounded to about 1 km, or the Mac's to about 10 km.
 public enum OpenMeteo {
     public static func searchURL(_ name: String) -> URL {
         url("https://geocoding-api.open-meteo.com/v1/search", ["name": name, "count": "4", "language": "en", "format": "json"])

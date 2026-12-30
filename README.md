@@ -44,7 +44,7 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
 - Pip's face shows what is going on: calm, working, needs you, finished, low on cookies, out of cookies.
 - Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week. Claude is pink, Codex violet.
 - Outfits: blob, cat or robot, five colors, a name, and hats that arrive with the days you spend together, never with tokens.
-- Weather and air quality, if you pick a city. The scenery follows the real numbers: clouds make it gray, damp air misty, heat orange, frost pale, dirty air brownish, and the wind pushes clouds, rain and leaves. Pip dresses to match: umbrella, scarf, sunglasses, or a mask when the air is unhealthy (US index above 150).
+- Weather and air quality where you are, if you let macOS tell Pip, or for a city you type. The scenery follows the real numbers: clouds make it gray, damp air misty, heat orange, frost pale, dirty air brownish, and the wind pushes clouds, rain and leaves. Pip dresses to match: umbrella, scarf, sunglasses, or a mask when the air is unhealthy (US index above 150).
 - Desktop pet, if you let it out: drag it, or right-click for its menu. It tells you when a session needs you or is finished, how long that took, and takes you to that very session in the Claude and Codex apps. After a break it sums up what happened.
   - Click it, and it tells the most useful thing right now: a question, something finished, few cookies left, who is busy, or the weather. Keep clicking for the rest.
   - Double-click it to open the window next to it.
@@ -67,7 +67,10 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
 
 Blobkin works with files on this Mac. It has no account and no server. It goes online for two things, and only after you say so.
 
-- **Weather and air quality**, once you pick a city: [Open-Meteo](https://open-meteo.com) gets the name you type and then the city's position, rounded to about 1 km. Its air quality data comes from the Copernicus Atmosphere Monitoring Service (CAMS).
+- **Weather and air quality**, once you allow your location or pick a city. macOS asks you first, and you can say no.
+  - With your location: Apple turns it into the name of the place (rounded to about 1 km), and [Open-Meteo](https://open-meteo.com) gets it rounded to about 10 km. It is looked up again every few hours, in case your Mac travels, and only the last place is kept, on this Mac.
+  - With a typed city: Open-Meteo gets the name you type and then the city's position.
+  - The air quality data comes from the Copernicus Atmosphere Monitoring Service (CAMS).
 - **Updates**, once you switch them on or choose "Check for Updates…": Blobkin reads a small list on its website, which GitHub hosts, and downloads a new version from GitHub. The request names Blobkin and its version, and nothing about you.
 
 Nothing about your sessions ever leaves the Mac.

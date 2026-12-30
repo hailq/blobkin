@@ -1,7 +1,7 @@
 import BlobkinCore
 import SwiftUI
 
-/// Keeps the weather and air quality of the chosen city. Without a city it does nothing at all.
+/// Keeps the weather and air quality of the chosen city, or of the place where the Mac is. Without a city it does nothing at all.
 @MainActor
 final class Sky: ObservableObject {
     @Published private(set) var city: City?
@@ -9,6 +9,16 @@ final class Sky: ObservableObject {
     @Published private(set) var message: String?
     @Published private var latest: Weather?
     @Published private var air: Air?
+    /// Waiting for macOS, or for the person to answer its question.
+    @Published private(set) var looking = false
+    /// macOS keeps the place to itself, so only System Settings can help.
+    @Published private(set) var refused = false
+    private lazy var whereabouts: Whereabouts = {
+        let w = Whereabouts()
+        w.onAllowed = { [weak self] in if let self, refused, city == nil { look() } }
+        return w
+    }()
+    private var looked = Date.distantPast
     private var tried = Date.distantPast, timer: Timer?
     private let fixed: Weather?
     private let web: URLSession = {
@@ -41,7 +51,41 @@ final class Sky: ObservableObject {
         tick()
     }
 
+    // MARK: Where the Mac is
+
+    /// By itself, once: on the last page of the first run, or in the window for people who came before this.
+    func lookOnce() {
+        guard fixed == nil, city == nil, !looking, Whereabouts.possible, !UserDefaults.standard.bool(forKey: Key.askedPlace) else { return }
+        look()
+    }
+    func look() {
+        guard fixed == nil, !looking, Whereabouts.possible else { return }
+        looking = true; refused = false; results = []; message = nil
+        whereabouts.look { [weak self] a in
+            guard let self, looking else { return }
+            looking = false; looked = Date()
+            // Without an answer it tries again another time.
+            if a != .unknown { UserDefaults.standard.set(true, forKey: Key.askedPlace) }
+            switch a {
+            case .here(let c): pick(c)
+            case .refused: refused = true; message = "macOS keeps your location private. Type a city, or allow it in \(macSettings)"
+            case .unknown: message = "I can’t find out where you are right now. You can type a city"
+            }
+        }
+    }
+    /// Quietly, every few hours: laptops travel.
+    private func follow() {
+        guard let city, city.here == true, !looking, Date().timeIntervalSince(looked) > 3 * 3600, whereabouts.allowed else { return }
+        looked = Date()
+        whereabouts.look { [weak self] a in
+            guard let self, self.city == city, case .here(let c) = a, c != city else { return }
+            if city.same(as: c) { if c.name != City.nameless { self.city = c; keep() } } else { pick(c) }
+        }
+    }
+    private func keep() { UserDefaults.standard.set(try? JSONEncoder().encode(city), forKey: Key.city) }
+
     private func tick() {
+        follow()
         guard let city, fixed == nil, Date().timeIntervalSince(tried) > 55 else { return }
         // Every half hour, sooner after a failure. Each of the two still works when the other does not answer.
         func old(_ at: Date?) -> Bool { at.map { Date().timeIntervalSince($0) > 1800 } ?? true }
@@ -59,6 +103,7 @@ final class Sky: ObservableObject {
     func search(_ text: String) {
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard name.count > 1 else { return }
+        looking = false; refused = false // typing wins
         results = []; message = "Looking…"
         Task {
             let found = await load(OpenMeteo.searchURL(String(name.prefix(80)))).flatMap(OpenMeteo.cities)
@@ -68,14 +113,15 @@ final class Sky: ObservableObject {
     }
 
     func pick(_ c: City) {
-        city = c; results = []; message = nil; latest = nil; air = nil; tried = .distantPast
-        UserDefaults.standard.set(try? JSONEncoder().encode(c), forKey: Key.city)
+        city = c; results = []; message = nil; refused = false; latest = nil; air = nil; tried = .distantPast
+        keep()
         tick()
     }
 
     func forget() {
-        city = nil; latest = nil; air = nil; results = []; message = nil
+        city = nil; looking = false; latest = nil; air = nil; results = []; message = nil; refused = false
         UserDefaults.standard.removeObject(forKey: Key.city)
+        UserDefaults.standard.set(true, forKey: Key.askedPlace) // someone who does not want it is not asked again
     }
 
     private func load(_ url: URL) async -> Data? {
@@ -135,7 +181,7 @@ struct SkyCard: View {
     }
 }
 
-/// Type a city, pick it from the list, or forget it again.
+/// Let the Mac find the place, or type a city and pick it from the list. Or forget it again.
 struct CityPicker: View {
     @ObservedObject var sky: Sky
     @State private var text = ""
@@ -145,18 +191,22 @@ struct CityPicker: View {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Weather and air").font(.pip(13, .semibold))
-                    Text(sky.city.map { "In \($0.name)" + ($0.region.isEmpty ? "" : ", \($0.region)") } ?? "Looked up at open-meteo.com")
+                    Text(sky.looking ? "Looking for where you are…" : sky.city.map { "In \($0.name)" + ($0.region.isEmpty ? "" : ", \($0.region)") } ?? "Looked up at open-meteo.com")
                         .font(.pip(12)).foregroundStyle(Look.soft).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                if sky.city != nil { Pill("Forget") { sky.forget() } }
+                if let c = sky.city {
+                    if c.here != true, Whereabouts.possible { Locate(sky: sky, short: true) }
+                    Pill("Forget") { sky.forget() } }
                 else {
                     TextField("City", text: $text).textFieldStyle(.plain).font(.pip(13)).padding(.horizontal, 10).frame(width: 92, height: 28)
                         .background(Look.tile, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.line))
                         .onSubmit { sky.search(text) }
                 }
             }
-            if let m = sky.message { Text(m).font(.pip(12)).foregroundStyle(Look.soft) }
+            if let m = sky.message { Text(m).font(.pip(12)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true) }
+            if sky.refused { Pill("Open \(macSettings)") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!) } }
+            else if sky.city == nil, !sky.looking, Whereabouts.possible { Locate(sky: sky) }
             ForEach(sky.results) { c in
                 Button { sky.pick(c); text = "" } label: {
                     HStack(spacing: 4) { Text(c.name).font(.pip(12, .semibold)); Text(c.region).font(.pip(12)).foregroundStyle(Look.soft); Spacer(minLength: 0) }
@@ -165,5 +215,21 @@ struct CityPicker: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+}
+
+/// "Use my location", or only its arrow.
+private struct Locate: View {
+    @ObservedObject var sky: Sky
+    var short = false
+    var body: some View {
+        Button { sky.look() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "location.fill").font(.system(size: 11, weight: .semibold))
+                if !short { Text("Use my location").font(.pip(13, .semibold)) }
+            }
+            .foregroundStyle(Look.ink).padding(.horizontal, short ? 8 : 12).frame(minHeight: 28).background(Look.tile, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).disabled(sky.looking).opacity(sky.looking ? 0.5 : 1).help("Use my location").accessibilityLabel("Use my location")
     }
 }

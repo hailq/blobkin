@@ -13,6 +13,7 @@ How to build it, try every mood, and make a release. What Blobkin does is in the
     swift run Blobkin --demo hungry -pet YES --focus 0.1   # a focus timer with 6 seconds left
     swift run Blobkin --demo happy -pet YES --date 2026-10-31   # pretend it is Halloween; --days 366 is the first birthday
     swift run Blobkin --demo wave -pet YES --selfie pet.png --boop 75,105/75,25/75,55,2   # click the pet's head and tummy, double-click its face, and print what it says
+    swift run Blobkin --demo happy --first-run -welcome 5 --here ok   # pretend macOS tells the place: ok, no, lost, slow
     swift run Blobkin --dump          # what Blobkin sees, as JSON
 
 ## Where the data comes from
