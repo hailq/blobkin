@@ -18,7 +18,6 @@ struct Welcome: View {
     @AppStorage(Key.drags) private var drags = 0
     @AppStorage(Key.askedPet) private var askedPet = false
     @AppStorage(Key.askedNotify) private var askedNotify = false
-    @AppStorage(Key.askedHelper) private var askedHelper = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var login = LoginItem.on
 
@@ -86,12 +85,12 @@ struct Welcome: View {
     @ViewBuilder private var peek: some View {
         VStack(spacing: 8) {
             if store.helperOn != nil {
-                if asksForHelper {
+                if store.offerHelper {
                     tile("Claude Code needs a small helper",
-                         "It adds a few lines to Claude Code’s settings, so I can hear questions and see your limits. In the terminal it also adds a status line. It never notes what you or Claude write. You can take it out in Settings.", Look.butter)
+                         "It adds a few lines to Claude Code’s settings, so I can hear questions and see your limits. In the terminal it also adds a status line. It never notes what you or Claude write. Right-click my menu bar icon to remove it any time.", Look.butter)
                     if let p = store.helperProblem { Text(p + ".").font(.pip(12)).fixedSize(horizontal: false, vertical: true) }
                 } else {
-                    tile("Claude Code is ready", store.helperOn == true ? "My helper is in place." : "AI Cockpit’s helper already tells me everything.", Look.mint)
+                    tile("Claude Code is ready", store.helperOn == true ? "My helper is in place." : "I hear everything I need.", Look.mint)
                 }
             }
             if store.hasCodex { tile("Codex is ready", "Nothing to set up.", Look.mint) }
@@ -122,16 +121,15 @@ struct Welcome: View {
         }
     }
 
-    private var asksForHelper: Bool { store.offerHelper }
 
     @ViewBuilder private var buttons: some View {
         switch step {
         case 1: Wide("Nice to meet you", hot: true) { step = 2 }
         case 2:
-            if asksForHelper {
+            if store.offerHelper {
                 HStack(spacing: 8) {
-                    Wide("Not now") { askedHelper = true; step = 3 }
-                    Wide("Add the helper", hot: true) { store.setHelper(true); if store.helperOn == true { askedHelper = true } }
+                    Wide("Not now") { store.declineHelper(); step = 3 }
+                    Wide("Add the helper", hot: true) { store.setHelper(true) }
                 }
             } else { Wide("Next", hot: true) { step = 3 } }
         case 3:

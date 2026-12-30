@@ -34,7 +34,7 @@ Free and open source, for macOS 12 or newer, on Apple silicon and Intel
 
 It is signed and checked by Apple. If you allow it, Blobkin tells you when there is a new version.
 
-To remove it, first switch off the Claude helper in Settings, then delete the app.
+To remove it, first right-click its menu bar icon and choose "Remove Claude Helper…", then delete the app.
 
 ## Everything Pip can do
 
@@ -45,6 +45,7 @@ To remove it, first switch off the Claude helper in Settings, then delete the ap
 - Click it for sessions, limits (the 5-hour limit as cookies, the week as a bar) and tokens written this week. Claude is pink, Codex violet.
 - Outfits: blob, cat or robot, five colors, a name, and hats that arrive with the days you spend together, never with tokens.
 - Weather and air quality where you are, if you let macOS tell Pip, or for a city you type. The scenery follows the real numbers: clouds make it gray, damp air misty, heat orange, frost pale, dirty air brownish, and the wind pushes clouds, rain and leaves. Pip dresses to match: umbrella, scarf, sunglasses, or a mask when the air is unhealthy (US index above 150).
+- Long tasks: when one runs for more than 10 minutes, Pip looks at its watch and tells you, and again after half an hour and every hour. It also asks if you want to look when a task has been silent for 10 minutes. Time asleep or waiting for you doesn't count. Choose 10, 20 or 30 minutes, or switch it off, in Settings.
 - Desktop pet, if you let it out: drag it, or right-click for its menu. It tells you when a session needs you or is finished, how long that took, and takes you to that very session in the Claude and Codex apps. After a break it sums up what happened.
   - Click it, and it tells the most useful thing right now: a question, something finished, few cookies left, who is busy, or the weather. Keep clicking for the rest.
   - Double-click it to open the window next to it.
@@ -78,7 +79,7 @@ Nothing about your sessions ever leaves the Mac.
 <details>
 <summary>The Claude helper: what it adds to Claude Code's settings</summary>
 
-Claude Code's own logs do not say when it is waiting for an answer, so Blobkin offers a small helper. It is added only after "Yes, please", or with the switch in Settings, and the same switch takes it out again.
+Claude Code's own logs do not say when it is waiting for an answer, so Blobkin offers a small helper. It is added only after you say yes, and "Remove Claude Helper…" in the menu of the menu bar icon (right-click) takes it out again.
 
 - It adds hooks and a status line to `~/.claude/settings.json`. Everything else in that file stays as it is, in the same order. If Blobkin cannot read the file it changes nothing.
 - A status line you already have keeps working and looks the same.

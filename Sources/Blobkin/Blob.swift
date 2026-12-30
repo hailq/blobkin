@@ -81,9 +81,11 @@ struct Blob {
     var build = Build.soft, workout: Workout? = nil
     /// Shows its muscles.
     var flex = false
+    /// Looks at its wristwatch, because something takes long.
+    var watch = false
     /// Reading, dancing and so on. `rest` is what really shows: only a calm Pip has time for it.
     var pastime: Pastime? = nil
-    var rest: Pastime? { tiny || dizzy || mouth != nil || lean != 0 || aloft || flex || hop > 0 || ![.happy, .cheer].contains(mood) ? nil : pastime }
+    var rest: Pastime? { tiny || dizzy || mouth != nil || lean != 0 || aloft || flex || watch || hop > 0 || ![.happy, .cheer].contains(mood) ? nil : pastime }
 
     static let box = CGRect(x: -10, y: -28, width: 230, height: 220)
 
@@ -152,6 +154,7 @@ struct Blob {
         if let workout { workout.behind(g, a, phase, coat: coat, build: build, arm: arm) }
         else if flex { flexed() }
         else if let rest { rest.behind(g, a, phase, coat: coat, arm: arm) }
+        else if watch { arm(a, 38, 130, 18, 152) }
         else if [.happy, .hungry].contains(mood), mouth != .munch { arm(a, 38, 130, 18, 152); arm(a, 162, 130, 182, 152) }
 
         if friend == .cat {
@@ -240,6 +243,19 @@ struct Blob {
             case .read: open(103, 7.5); line(a, "M93 121q7 6 14 0", face, 5)
             default: open(102, 9); line(a, "M89 119q11 11 22 0", face, 5.5)
             }
+        } else if watch {
+            // One eyebrow up, and the eyes on the watch.
+            eyes.translateBy(x: 5, y: 3); open(102, 9)
+            line(a, "M116 84q9-7 17 0", face, 4.5); line(a, "M95 123h11", face, 5)
+            // The arm in front of the tummy, with a dark edge so it stands out, and the hand past the watch.
+            let sleeve = "M\(162 + build.wide) 126Q\(182 + build.wide) 160 108 154"
+            line(a, sleeve, ink.opacity(0.22), build.armWidth + 5); line(a, sleeve, coat.shade, build.armWidth)
+            oval(a, 106, 154, build.armWidth * 0.62, build.armWidth * 0.6, coat.shade)
+            var w = a
+            w.translateBy(x: 138, y: 156); w.rotate(by: .degrees(-3))
+            w.fill(Path(roundedRect: CGRect(x: -8, y: -20, width: 16, height: 40), cornerRadius: 5), with: .color(Color(0xc9305f)))
+            oval(w, 0, 0, 15, 15, ink); oval(w, 0, 0, 11.5, 11.5, .white)
+            line(w, "M0 0V-8M0 0L5.5 3", ink, 2.8)
         } else { switch mood {
         case .happy: open(102, 9); line(a, "M88 119q12 12 24 0", face, 5.5 * bold)
         case .focus:
@@ -261,7 +277,7 @@ struct Blob {
         if let rest { rest.before(g, a, phase, coat: coat, arm: arm) }
         if !tiny, hat == .none, workout != nil || flex || rest == .rest { Workout.band(a, body) }
         if rest == .doze, hat == .none { Pastime.nightcap(a) }
-        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil || rest == .doze ? .cheer : mood, a, eating: mouth != nil || rest == .rest, busy: workout != nil || flex || rest != nil) } } // no sunglasses over the spirals
+        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil || rest == .doze ? .cheer : mood, a, eating: mouth != nil || rest == .rest, busy: workout != nil || flex || watch || rest != nil) } } // no sunglasses over the spirals
         if dizzy, !tiny {
             for i in 0..<4 {
                 let w = round + Double(i) * .pi / 2

@@ -187,7 +187,6 @@ struct Home: View {
     @ObservedObject var sky: Sky
     @AppStorage(Key.notify) private var notify = false
     @AppStorage(Key.askedNotify) private var asked = false
-    @AppStorage(Key.askedHelper) private var askedHelper = false
     @AppStorage(Key.askedUpdates) private var askedUpdates = false
     @AppStorage(Key.askedPet) private var askedPet = false
     @AppStorage(Key.pet) private var pet = false
@@ -211,14 +210,14 @@ struct Home: View {
                     .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 7).background(Look.lilac, in: RoundedRectangle(cornerRadius: 16))
                 }
                 if let s = store.snapshot {
-                    if store.offerHelper && !askedHelper {
+                    if store.asksForHelper {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("May I listen for Claude’s questions?").font(.pip(13, .semibold))
-                            Text("I’d add a small helper to Claude Code’s settings. It notes project names, what Claude is doing and your limits, never what you or Claude write. In the terminal it also adds a status line. You can take it out in Settings.")
+                            Text("I’d add a small helper to Claude Code’s settings. It notes project names, what Claude is doing and your limits, never what you or Claude write. In the terminal it also adds a status line. Right-click my menu bar icon to remove it any time.")
                                 .font(.pip(12)).fixedSize(horizontal: false, vertical: true)
                             HStack {
-                                Pill("Yes, please", hot: true) { store.setHelper(true); askedHelper = store.helperOn == true }
-                                Pill("No, thanks") { askedHelper = true }
+                                Pill("Yes, please", hot: true) { store.setHelper(true) }
+                                Pill("Not now") { store.declineHelper() }
                             }
                             if let p = store.helperProblem { Text(p + ".").font(.pip(12)).fixedSize(horizontal: false, vertical: true) }
                         }
@@ -269,7 +268,7 @@ struct Home: View {
                     ForEach([Provider.claude, .codex], id: \.self) { p in
                         if let l = s.jar(p, at: store.now) { Jar(provider: p, limits: s.limits.filter { $0.provider == p }, jar: l, now: store.now) }
                         // The question about the helper already explains Claude's missing cookies.
-                        else if !(p == .claude && store.offerHelper && !askedHelper), let h = store.hint(p) { Hint(provider: p, title: h.title, text: h.text) }
+                        else if !(p == .claude && store.asksForHelper), let h = store.hint(p) { Hint(provider: p, title: h.title, text: h.text) }
                     }
                     ForEach(others) { Row(store: store, session: $0) }
                     ForEach(store.muted, id: \.self) { p in
@@ -334,7 +333,7 @@ struct Row: View {
             Badge(provider: s.provider, size: 26)
             VStack(alignment: .leading, spacing: 1) {
                 Text(s.name).font(.pip(14, .semibold)).lineLimit(1)
-                Text("\(s.detail), \(ago(s.since, now: store.now))").font(.pip(12)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text("\(s.detail), \(s.age(at: store.now))").font(.pip(12)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Button { store.mute(s.project, true) } label: { Image(systemName: "bell.slash").font(.system(size: 12)).foregroundStyle(Look.soft).frame(width: 24, height: 28).contentShape(Rectangle()) }
@@ -492,26 +491,78 @@ struct Settings: View {
     }
 
     var body: some View {
-        ScrollView {
-        VStack(alignment: .leading, spacing: 6) {
-            Switch("Refill times", "When each limit fills up again", $exact)
-            Switch("Notifications", store.notificationsBlocked ? "Turned off in \(macSettings), Notifications" : "A tap on the shoulder when a session needs you",
-                   Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
-            if let on = store.helperOn { Switch("Claude helper", store.helperText, Binding(get: { on }, set: { store.setHelper($0) })) }
-            Switch("Desktop pet", "Drag me around, or click for a boop", $pet)
-            CityPicker(sky: sky)
-            Switch("Quiet mode", "No movement and no sounds", $quiet)
-            Switch("Open at login", "Blobkin is there when your Mac starts", loginSwitch($login))
-            if store.updates.possible { Switch("Updates", "Look for a new version once a day", Binding(get: { store.updates.on }, set: { store.updates.on = $0; UserDefaults.standard.set(true, forKey: Key.askedUpdates) })) }
-            HStack {
-                Text(online).tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
-                Spacer()
-                Pill("Quit Blobkin") { NSApp.terminate(nil) }
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    Switch("Notifications", store.notificationsBlocked ? "Turned off in \(macSettings), Notifications" : "A tap on the shoulder when a session needs you",
+                           Binding(get: { notify }, set: { if $0 { store.enableNotifications() } else { notify = false } }))
+                    Switch("Desktop pet", "Drag me around, or click for a boop", $pet)
+                    LongTasks()
+                    CityPicker(sky: sky)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
+                        SmallSwitch(title: "Refill times", help: "Shows when each limit fills up again", on: $exact)
+                        SmallSwitch(title: "Quiet mode", help: "No movement and no sounds", on: $quiet)
+                        SmallSwitch(title: "Open at login", help: "Blobkin is there when your Mac starts", on: loginSwitch($login))
+                        if store.updates.possible || args.contains("--every-row") {
+                            SmallSwitch(title: "Updates", help: "Looks for a new version once a day", on: Binding(get: { store.updates.on }, set: { store.updates.on = $0; UserDefaults.standard.set(true, forKey: Key.askedUpdates) }))
+                        }
+                    }
+                    .padding(.top, 2)
+                    Text(online).tint(Look.hot).font(.pip(11)).foregroundStyle(Look.soft).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 6)
+            } // scrolls only when a message needs more room
+            .calmScroll()
+            // Always in sight, whatever the page above needs.
+            HStack(spacing: 8) {
+                Link(destination: URL(string: "https://github.com/hailq/blobkin")!) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "star.fill").font(.system(size: 11, weight: .bold))
+                        Text("Star Blobkin on GitHub").font(.pip(13, .semibold))
+                    }
+                    .foregroundStyle(Color(0x43203f)).frame(maxWidth: .infinity, minHeight: 28).background(Color(0xffd166), in: Capsule()).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).help("Do you like Pip? A star helps others find it")
+                Pill("Quit") { NSApp.terminate(nil) }.help("Quit Blobkin").accessibilityLabel("Quit Blobkin")
             }
-            Text("Do you like Pip? [Star Blobkin on GitHub](https://github.com/hailq/blobkin)").tint(Look.hot).font(.pip(12)).foregroundStyle(Look.soft)
+            .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 8)
         }
-        .padding(.horizontal, 14).padding(.vertical, 9)
-        } // scrolls only when a message needs more room
-        .calmScroll()
+    }
+}
+
+/// A switch that explains itself. The rest is in its tooltip.
+private struct SmallSwitch: View {
+    var title: String, help: String
+    @Binding var on: Bool
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title).font(.pip(13, .semibold)).lineLimit(1)
+            Spacer(minLength: 0)
+            Toggle(title, isOn: $on).labelsHidden().toggleStyle(.switch).controlSize(.mini).tint(Color(0x2b8f6c)).accessibilityHint(help)
+        }
+        .padding(.horizontal, 10).frame(height: 32).background(Look.tile, in: RoundedRectangle(cornerRadius: 11)).help(help)
+    }
+}
+
+/// When Pip mentions that a task takes long.
+private struct LongTasks: View {
+    @AppStorage(Key.longTasks) private var minutes = 10
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Long tasks").font(.pip(13, .semibold))
+                Text(minutes == 0 ? "I won’t mention them" : "I tell you after \(minutes) minutes").font(.pip(12)).foregroundStyle(Look.soft)
+            }
+            Spacer(minLength: 6)
+            HStack(spacing: 3) {
+                ForEach([0, 10, 20, 30], id: \.self) { m in
+                    Button { minutes = m } label: {
+                        Text(m == 0 ? "Off" : "\(m)").font(.pip(12, m == minutes ? .bold : .medium)).frame(width: 32, height: 24)
+                            .foregroundStyle(m == minutes ? Look.card : Look.ink).background(m == minutes ? Look.ink : Look.tile, in: Capsule()).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel(m == 0 ? "Off" : "After \(m) minutes").accessibilityAddTraits(m == minutes ? .isSelected : [])
+                }
+            }
+        }
     }
 }

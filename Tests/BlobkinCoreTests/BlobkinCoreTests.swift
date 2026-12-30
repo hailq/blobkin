@@ -681,4 +681,55 @@ final class BlobkinCoreTests: XCTestCase {
         let old = try JSONDecoder().decode(City.self, from: Data(#"{"name":"London","region":"England","lat":51.51,"lon":-0.13}"#.utf8))
         XCTAssertNil(old.here); XCTAssertEqual(try JSONDecoder().decode(City.self, from: JSONEncoder().encode(hanoi)), hanoi)
     }
+
+    func testLongRuns() {
+        var runs = LongRuns(), t = 1e12, awake = 5e6, list: [Session] = []
+        func work(_ id: String, began: Double? = nil) -> Session { var s = Session(id: id, provider: .claude, project: id, state: .working, detail: "Working", since: t, last: t); s.began = began ?? t; return s }
+        /// Time goes by, with signs of life every minute unless told otherwise.
+        func pass(_ minutes: Int, alive: Set<String>? = nil, sleep: Double = 0) {
+            t += sleep * minute
+            for _ in 0..<minutes {
+                t += minute; awake += minute
+                for i in list.indices where alive?.contains(list[i].id) ?? true { list[i].last = t }
+                runs.look(&list, now: t, awake: awake)
+            }
+        }
+        func news(_ first: Double = 10) -> String? { runs.news(list, first: first * minute).map { "\($0.title): \($0.text)" } }
+        list = [work("a")]; runs.look(&list, now: t, awake: awake)
+        pass(9); XCTAssertNil(news())
+        pass(1); XCTAssertNil(runs.news(list, first: 0)); XCTAssertEqual(news(), "a: Still at it after 10 min."); XCTAssertNil(news())
+        // Sleeping does not count, and neither does waiting for an answer.
+        pass(5, sleep: 480); XCTAssertEqual(list[0].ran, 15 * minute); XCTAssertNil(news())
+        list[0].state = .needs; list[0].since = t; pass(40); XCTAssertEqual(list[0].ran, 15 * minute); XCTAssertNil(news())
+        list[0].state = .working; list[0].since = t; pass(1); XCTAssertEqual(list[0].age(at: t), "15 min")
+        pass(15); XCTAssertEqual(news(), "a: Still at it after 30 min.")
+        pass(29); XCTAssertNil(news()); pass(1); XCTAssertEqual(news(), "a: Still at it after 1 h 0 min.")
+        pass(59); XCTAssertNil(news()); pass(1); XCTAssertEqual(news(), "a: Still at it after 2 h 0 min.")
+        // The next piece of work starts from zero.
+        list = [work("a")]; pass(9); XCTAssertNil(news())
+
+        // Silence is told once, together with the time, and again only after new signs of life.
+        list = [work("b")]; pass(9, alive: []); XCTAssertNil(news())
+        pass(1, alive: []); XCTAssertEqual(news(), "b: I’ve heard nothing for 10 min. It may just be busy. Want to look?")
+        pass(15, alive: []); XCTAssertNil(news()); pass(1); XCTAssertNil(news())
+        pass(10, alive: []); XCTAssertEqual(news()?.contains("nothing for 10 min"), true)
+        // Silent overnight only because the Mac slept.
+        list = [work("c")]; pass(1); pass(2, alive: [], sleep: 600); XCTAssertNil(news())
+
+        // Three that get long one after another: one bubble, then one for all.
+        runs = LongRuns(); list = [work("x")]; pass(2); list.append(work("y")); pass(1); list.append(work("z")); pass(7)
+        XCTAssertEqual(news(), "x: Still at it after 10 min."); pass(3); XCTAssertNil(news())
+        pass(2); XCTAssertEqual(news(), "3 tasks are still running: The longest: x, 15 min."); pass(5); XCTAssertNil(news())
+        // Muted ones are left out by whoever asks.
+        XCTAssertNil(runs.news([], first: 10 * minute))
+
+        // Blobkin starts in the middle: the start is known, and it says so once.
+        runs = LongRuns(); list = [work("late", began: t - 47 * minute)]; runs.look(&list, now: t, awake: awake)
+        XCTAssertEqual(news(20), "late: Still at it after 47 min."); XCTAssertNil(news(20))
+        XCTAssertEqual([9, 10, 29, 30, 59, 60, 130].map { LongRuns.mark($0 * minute, first: 10 * minute) / minute }, [0, 10, 10, 30, 30, 60, 120])
+        XCTAssertEqual([19, 20, 31].map { LongRuns.mark($0 * minute, first: 20 * minute) / minute }, [0, 20, 30])
+        // Codex has no known start: the same work goes on after a question.
+        runs = LongRuns(); list = [work("d")]; list[0].began = nil; pass(4)
+        list[0].state = .needs; list[0].since = t; pass(3); list[0].state = .working; list[0].since = t; pass(3); XCTAssertEqual(list[0].ran, 6 * minute)
+    }
 }

@@ -18,6 +18,12 @@ public struct Session: Codable, Identifiable, Equatable, Sendable {
     public var limitReached = false
     /// How long the work took, for a finished session. Nil when the start was not seen.
     public var took: Millis?
+    /// When the work was asked for. `since` starts again after every question.
+    public var began: Millis?
+    /// How long it has worked, without the time it waited for an answer or the Mac slept.
+    public var ran: Millis?
+    /// "Working, 12 min", or how long ago it finished or asked.
+    public func age(at now: Millis) -> String { state == .working && ran != nil ? ago(0, now: ran!) : ago(since, now: now) }
     /// "is finished! It took 12 min."
     public var doneWords: String { (took ?? 0) >= minute ? "is finished! It took \(ago(0, now: took!))." : "is finished!" }
 

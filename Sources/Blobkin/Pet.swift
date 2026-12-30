@@ -113,6 +113,7 @@ final class Pet: NSObject {
         if hungry, !wasHungry, edge == nil { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
         greet()
+        clockIn()
         grow()
         shrink()
         stick()
@@ -166,6 +167,14 @@ final class Pet: NSObject {
         case .finished(let k): guard let d = done.first(where: { Store.key($0) == k }) else { return }; say(finished(d), for: 8)
         case .low(let words): say(Say(text: "Psst. \(words)"), for: 8)
         }
+    }
+
+    /// Something takes long: Pip looks at its watch and says for how long. Also from behind the edge, where only the bubble shows.
+    private func clockIn() {
+        guard question == nil, talk == nil, !travelling, !carried, treat == nil, !dizzy, store.focus.timer == nil, store.focus.finished == nil, !UserDefaults.standard.bool(forKey: Key.quiet),
+              Self.idle < Absence.back, Welcome.over(UserDefaults.standard.integer(forKey: Key.welcome)) || store.isDemo, let n = store.longNews() else { return }
+        let there = n.session.map { store.app(for: $0) != nil }
+        say(Say(title: n.title, text: n.text, button: there == nil ? "Open Blobkin" : there! ? "Show me" : "Got it", also: there == false ? nil : "Got it", session: n.session, watch: true), for: 12)
     }
 
     /// A new build: Pip shows it once, when someone is there and nothing else is going on.
@@ -273,8 +282,9 @@ final class Pet: NSObject {
     private func paint() {
         let u = UserDefaults.standard
         // Muscles come out at rest, and at the machines only for a proper boop.
-        let moment = flexing && !dizzy && mouth == nil && tilt == nil, busy = travelling || carried
-        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil || moment ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: busy, build: tilt != nil ? .soft : store.gym.build, workout: busy ? nil : store.workout, flex: moment || store.victory, pastime: store.pastime)
+        let busy = travelling || carried, watch = words?.watch == true && !dizzy && mouth == nil && tilt == nil && !busy
+        let moment = flexing && !watch && !dizzy && mouth == nil && tilt == nil
+        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil || moment || watch ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: busy, build: tilt != nil ? .soft : store.gym.build, workout: busy || watch ? nil : store.workout, flex: moment || store.victory && !watch, watch: watch, pastime: store.pastime)
         let now = busy ? nil : blob.mood == .focus ? blob.workout?.rawValue : blob.rest?.rawValue
         view?.show(blob, moving: lively && seen && !onTheMove && !moment && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
         if now != machine { machine = now; if lively, seen, !onTheMove, !moment { view?.play(.swap) } }
@@ -294,6 +304,8 @@ final class Pet: NSObject {
         var text: String
         var button: String? = nil, also: String? = nil
         var session: Session? = nil
+        /// Pip looks at its wristwatch while it says this.
+        var watch = false
     }
 
     private var question: Session? { store.visible.first { $0.state == .needs && !$0.limitReached } }
@@ -316,6 +328,7 @@ final class Pet: NSObject {
             let view = NSHostingView(rootView: Bubble(say: w) { [weak self] pressed in
                 guard let self else { return }
                 self.quiet()
+                if w.watch, pressed == "Got it" { return } // the work goes on, so its line stays
                 guard let s = w.session else { if pressed == "Got it" { store.focus.putAway() } else if pressed == "What’s new?" { store.updates.check() } else { self.goTo(pressed == "Open the album" ? .stickers : .home) }; return }
                 if pressed == "Show me" { store.show(s) } else { store.dismiss(s) }
             })
@@ -340,12 +353,13 @@ final class Pet: NSObject {
         talks += 1
         let mine = talks
         talk = (s, question.map(Store.key))
+        paint()
         speak()
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if self?.talks == mine { self?.quiet() } }
     }
     private var talks = 0
     private func quiet() {
-        talks += 1; talk = nil; chatting = false; speak()
+        talks += 1; talk = nil; chatting = false; paint(); speak()
         if edge != nil || store.album.news != nil || store.gym.muscle.news != nil || store.gym.muscle.loss != nil { changed() } // more news
     }
 
@@ -689,7 +703,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.lean) \(blob.aloft) \(blob.build) \(blob.flex) \(blob.workout.map { $0.rawValue } ?? "desk") \(blob.rest?.rawValue ?? "") \(blob.mouth.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
+        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.lean) \(blob.aloft) \(blob.build) \(blob.flex) \(blob.watch) \(blob.workout.map { $0.rawValue } ?? "desk") \(blob.rest?.rawValue ?? "") \(blob.mouth.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
         guard new != look else { return }
         look = new; worn = blob.hat != .none && blob.hat != .flower
         // One loop per mood. Most go up and come back the same way, so half of it is enough.

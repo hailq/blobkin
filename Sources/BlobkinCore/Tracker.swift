@@ -58,6 +58,6 @@ final class Tracker {
     }
 
     func list(now: Millis) -> [Session] {
-        entries.values.map(\.session).filter { now - $0.last < ($0.state == .working ? 2 : 12) * hour }
+        entries.values.map { e in var s = e.session; s.began = e.asked; return s }.filter { now - $0.last < ($0.state == .working ? 2 : 12) * hour }
     }
 }

@@ -6,8 +6,8 @@ import UserNotifications
 
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
-    static let focus = "focus", askedNotify = "askedNotify", askedHelper = "askedHelper", askedUpdates = "askedUpdates"
-    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", askedPlace = "askedPlace", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", muted = "muted", hinted = "hinted", album = "album", friendsMet = "friendsMet"
+    static let focus = "focus", askedNotify = "askedNotify", helperNo = "helperNo", helperNoAt = "helperNoAt", askedUpdates = "askedUpdates"
+    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", askedPlace = "askedPlace", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", muted = "muted", hinted = "hinted", longTasks = "longTasks", album = "album", friendsMet = "friendsMet"
     /// `drags` once someone knows how to shoo Pip.
     static let knowsShaking = 9
     /// The step of the first run, past the last one when it is over.
@@ -30,6 +30,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     let sky: Sky, focus: Focus, updates: Updates, gym: Gym, album: Album, free: FreeTime
     /// Projects someone does not want to hear about.
     @Published private(set) var muted: [String]
+    private var runs = LongRuns(), pretended = 0.0
     private var demo: Snapshot?
     private let queue = DispatchQueue(label: "pip.engine", qos: .utility)
     private var engine: Engine?
@@ -59,6 +60,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         muted = option("--muted").map { [$0] } ?? (demo == nil ? UserDefaults.standard.stringArray(forKey: Key.muted) ?? [] : [])
         super.init()
         snapshot = demo
+        if demo != nil, let h = option("--helper") { helperOn = h == "on" } // on, off, or other: off but not needed
         gym.onTry = { [weak self] in self?.free.stop() }
         free.onTry = { [weak self] in self?.gym.stop() }
         updates.onChange = { [weak self] in self?.objectWillChange.send(); self?.onChange() }
@@ -94,6 +96,9 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             let s = engine.collect()
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 self.scanning = false
+                var s = s
+                // This clock stands still while the Mac sleeps.
+                self.runs.look(&s.sessions, now: s.at, awake: ProcessInfo.processInfo.systemUptime * 1000)
                 self.snapshot = s
                 self.announce(s)
                 // Back to work on time, not only with the next slow tick.
@@ -124,11 +129,19 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             .first(where: FileManager.default.isExecutableFile)
     }
     /// Tests change what the demo shows.
-    func pretend(_ s: Snapshot) { demo = s; snapshot = s; onChange() }
+    func pretend(_ s: Snapshot) {
+        var s = s
+        if args.contains("--long") { pretended += 6 * minute; runs.look(&s.sessions, now: s.at, awake: pretended) }
+        demo = s; snapshot = s; onChange()
+    }
+    /// After how many minutes Pip mentions a long task. 0 is never.
+    static var longTasks: Int { UserDefaults.standard.object(forKey: Key.longTasks) == nil ? 10 : UserDefaults.standard.integer(forKey: Key.longTasks) }
+    /// A task that takes long or went silent, if it is time to say so. Asking counts as saying.
+    func longNews() -> LongRuns.News? { runs.news(heard, first: Double(Self.longTasks) * minute) }
     var isDemo: Bool { demo != nil }
     var hasCodex: Bool { FileManager.default.fileExists(atPath: (places.codex as NSString).deletingLastPathComponent) }
     /// Without any notes Pip cannot hear questions, so it offers its helper.
-    var offerHelper: Bool { helperOn == false && !places.hasCockpit }
+    var offerHelper: Bool { helperOn == false && !(isDemo ? option("--helper") == "other" : places.hasCockpit) }
     /// "Only a few Claude cookies left."
     var lowWords: String? { snapshot?.hungriest(at: now) == nil ? nil : hungryWords }
     var hungryWords: String {
@@ -141,18 +154,46 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         switch p {
         case .claude:
             guard active || helperOn != nil else { return nil }
-            if offerHelper { return ("I can’t see Claude’s cookies yet", "My helper would show me. You can switch it on in Settings.") }
+            if offerHelper { return ("I can’t see Claude’s cookies yet", "My helper would show me. Right-click my icon in the menu bar to add it.") }
             return ("I can’t see Claude’s cookies yet", "Open a new terminal window, start claude and say hi. The desktop app doesn’t tell me, so I need this now and then.")
         case .codex:
             guard active || hasCodex else { return nil }
             return ("I can’t see Codex’s cookies yet", active ? "They should come with its next answer." : "Give Codex a task on this Mac, and they’ll show up. There’s nothing to set up.")
         }
     }
-    var helperText: String {
-        if let helperProblem { return helperProblem }
-        if helperOn == true { return Helper(places).heard ? "Hears questions and sees Claude’s limits" : "Ready. Claude’s next message wakes it up" }
-        return places.hasCockpit ? "Not needed while AI Cockpit’s helper is here" : "Lets me hear questions and see Claude’s limits"
+    /// Whether to ask now. The helper belongs to Blobkin, so a first no is asked again after a week, and a second one counts for good.
+    var asksForHelper: Bool {
+        guard offerHelper else { return false }
+        let u = UserDefaults.standard, n = u.integer(forKey: Key.helperNo)
+        return n == 0 || n == 1 && Date().timeIntervalSince1970 - u.double(forKey: Key.helperNoAt) > 7 * 86400
     }
+    func declineHelper(forGood: Bool = false) {
+        let u = UserDefaults.standard
+        u.set(forGood ? 2 : u.integer(forKey: Key.helperNo) + 1, forKey: Key.helperNo)
+        u.set(Date().timeIntervalSince1970, forKey: Key.helperNoAt)
+        objectWillChange.send()
+    }
+
+    /// For the menu of the menu bar icon: only here can it be removed, and asked for again.
+    func addHelperItem(to m: NSMenu) {
+        if helperOn == true { m.addItem(withTitle: "Remove Claude Helper…", action: #selector(removeHelper), keyEquivalent: "").target = self }
+        else if offerHelper { m.addItem(withTitle: "Add Claude Helper…", action: #selector(askAgain), keyEquivalent: "").target = self }
+    }
+    var onAsk: () -> Void = {}
+    /// The question in the window explains what the helper does.
+    @objc func askAgain() { UserDefaults.standard.removeObject(forKey: Key.helperNo); objectWillChange.send(); onAsk() }
+    @objc private func removeHelper() {
+        let a = NSAlert()
+        a.messageText = "Remove the Claude helper?"
+        a.informativeText = "Pip won’t hear Claude’s questions or see its cookies any more. Everything else in Claude Code’s settings stays as it is."
+        a.addButton(withTitle: "Remove"); a.addButton(withTitle: "Keep It")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        takeOutHelper()
+        guard let p = helperProblem else { return }
+        let b = NSAlert(); b.messageText = "The helper is still there"; b.informativeText = p + "."; b.runModal()
+    }
+    func takeOutHelper() { setHelper(false); if helperOn != true { declineHelper(forGood: true) } }
 
     /// The settings can also change outside Blobkin.
     func checkHelper() {
@@ -165,6 +206,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     func setHelper(_ on: Bool) {
         helperProblem = nil
+        if isDemo { helperOn = on; return } // made up, so nothing real changes
         do {
             if on { try Helper(places).add(from: Self.helperProgram ?? "") } else { try Helper(places).remove() }
         } catch Helper.Problem.missing { helperProblem = "Part of Blobkin is missing. Please install it again"

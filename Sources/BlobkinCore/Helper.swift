@@ -2,7 +2,7 @@ import Foundation
 import JavaScriptCore
 import BlobkinNotes
 
-/// Adds Blobkin's helper to Claude Code's settings and takes it out again. Only ever called from a button or switch in the window.
+/// Adds Blobkin's helper to Claude Code's settings and takes it out again. Only ever called after the person said so.
 public struct Helper {
     public enum Problem: Error { case settings, changed, missing }
 

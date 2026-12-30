@@ -29,7 +29,7 @@ public enum Smalltalk {
         let jars = s.active.compactMap { p in s.jar(p, at: now).map { (left: $0.left(at: now), fact: cookies(p, $0, now, clock)) } }.sorted { $0.left < $1.left }
         out += jars.filter { $0.left < 20 }.map(\.fact)
         if let b = busy.first {
-            let what = b.detail.prefix(1).lowercased() + b.detail.dropFirst(), time = ago(b.since, now: now)
+            let what = b.detail.prefix(1).lowercased() + b.detail.dropFirst(), time = b.age(at: now)
             out.append(busy.count == 1 ? Fact(title: b.name, text: "\(b.detail), \(time)", offer: .open) : Fact(title: "\(busy.count) are busy", text: "\(b.name): \(what), \(time)", offer: .open))
         }
         // On a calm day the weather comes first.

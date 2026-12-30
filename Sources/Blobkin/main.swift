@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Not at once: Pip finishes its sentence first.
         store.album.onChange = { [weak self] in DispatchQueue.main.async { self?.pet.update() } }
         pet.doorway = { [weak self] in self?.panel?.frame }
+        store.onAsk = { [weak self] in self?.openFromMenu() }
         store.onShow = { [weak self] in self?.close() }
         store.start()
         updateIcon()
@@ -141,6 +142,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     case "low": store.pretend(Demo.snapshot(.hungry))
                     case "ask": store.pretend(Demo.snapshot(.wave))
                     case "work": store.pretend(Demo.snapshot(.focus))
+                    case "long", "silent", "many": store.pretend(Demo.long(step == "long" ? "one" : String(step)))
+                    case "unhelp": store.takeOutHelper()
+                    case "askagain": store.askAgain()
+                    case "gotit":
+                        // The right one of two buttons in the bubble.
+                        if let b = pet.bubble { for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { NSEvent.mouseEvent(with: t, location: CGPoint(x: b.frame.width * 0.72, y: 28), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: b.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map { NSApp.postEvent($0, atStart: false) } } }
                     case "after": store.pretend(Demo.after())
                     case "rested": store.pretend(Demo.rested())
                     case "mute": store.mute("mobile-app", true)
@@ -233,6 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.addItem(withTitle: "Open Blobkin", action: #selector(openFromMenu), keyEquivalent: "").target = self
         store.focus.addItems(to: m)
         m.addItem(.separator())
+        store.addHelperItem(to: m)
         store.updates.addItem(to: m)
         m.addItem(withTitle: "Quit Blobkin", action: #selector(NSApplication.terminate), keyEquivalent: "")
         return m
@@ -257,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.setFrame(CGRect(origin: at, size: size), display: true)
         panel = p
         // Tests stay out of sight and leave the keyboard alone.
+        if testing, let look = option("--look") { p.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua) }
         if testing { p.setFrameOrigin(CGPoint(x: -9000, y: 200)); p.orderFrontRegardless(); return }
         p.makeKeyAndOrderFront(nil)
         item.button?.highlight(pip == nil)

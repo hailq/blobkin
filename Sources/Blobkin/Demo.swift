@@ -41,6 +41,16 @@ enum Demo {
         for i in s.sessions.indices { s.sessions[i].since -= 2 * minute }
         return s
     }
+    /// Work that takes long: one task, one that went silent, or three.
+    static func long(_ kind: String, now: Millis = Date().timeIntervalSince1970 * 1000) -> Snapshot {
+        var s = snapshot(.happy, now: now)
+        s.sessions = (kind == "many" ? [("storefront", 42.0), ("billing-api", 21), ("docs-site", 12)] : [(kind == "silent" ? "billing-api" : "storefront", kind == "silent" ? 26 : 12)]).map {
+            var x = Session(id: kind + $0.0, provider: $0.0 == "billing-api" ? .codex : .claude, project: $0.0, state: .working, detail: "Running commands", since: now - 2 * minute, last: kind == "silent" ? now - 11 * minute : now, place: $0.0 == "billing-api" ? .codexApp : .claudeApp)
+            x.began = now - $0.1 * minute
+            return x
+        }
+        return s
+    }
     /// What happened while nobody was there.
     static func busy(now: Millis = Date().timeIntervalSince1970 * 1000) -> Snapshot {
         var s = snapshot(.wave, now: now)
@@ -105,6 +115,12 @@ enum Demo {
             for i in 0..<r.frames { _ = Blob(mood: .happy, coat: .mint, time: Double(i) / Double(r.frames) * r.seconds, blink: false, pastime: r).image(Pet.size, scale: 2, headroom: Pet.headroom) }
             print("\(r.rawValue): \(r.frames) pictures in \(Int(Date().timeIntervalSince(t) * 1000)) ms, \(Int(Double(r.frames) / r.seconds)) a second")
         }
+        let watch = ImageRenderer(content: Canvas { g, _ in
+            for (y, f) in Friend.allCases.enumerated() { for (x, b) in Build.allCases.enumerated() {
+                Blob(friend: f, mood: .happy, coat: Coat.allCases[x], hat: [.none, .crown, .none, .wizard][x], weather: x == 2 ? Weather(kind: .rain, celsius: 9, day: true, at: Date()) : nil, build: b, watch: true).draw(g, in: CGRect(x: x * 230, y: y * 215 + 5, width: 225, height: 210))
+            } }
+        }.frame(width: 920, height: 650).background(Color(0xe9e4f0)))
+        save(rep(watch.nsImage!), "watch")
         for dark in [false, true] {
             let album = ImageRenderer(content: LazyVGrid(columns: Array(repeating: GridItem(.fixed(150)), count: 8), spacing: 6) {
                 ForEach(Sticker.allCases) { s in VStack(spacing: 2) { StickerPicture(sticker: s, got: true).frame(width: 140, height: 140); Text(s.title) } }

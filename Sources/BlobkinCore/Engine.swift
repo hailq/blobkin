@@ -41,7 +41,11 @@ public final class Engine {
         let known = tracker.known
         var sessions = tracker.list(now: now).map { s in var s = s; s.place = claude.logs[s.id]?.place; return s }
         sessions += claude.sessions(now: now).filter { !known.contains($0.id) } + codex.sessions(now: now)
-        for i in sessions.indices where sessions[i].provider == .claude { sessions[i].title = claude.title(sessions[i].id) }
+        for i in sessions.indices where sessions[i].provider == .claude {
+            sessions[i].title = claude.title(sessions[i].id)
+            // Answers and subagents are only in the logs, so those count as signs of life, too.
+            if let l = claude.logs[sessions[i].id] { sessions[i].last = max(sessions[i].last, l.last, l.stirred) }
+        }
         let order: [Session.State: Int] = [.needs: 0, .working: 1, .finished: 2, .idle: 3]
         sessions.sort { (order[$0.state]!, -$0.since, $0.id) < (order[$1.state]!, -$1.since, $1.id) }
 

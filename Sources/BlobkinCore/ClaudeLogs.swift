@@ -3,7 +3,7 @@ import BlobkinNotes
 
 /// Reads Claude Code's own logs. Only names, times and token counts are kept.
 final class ClaudeLogs {
-    struct Log { var project: String; var last = 0.0; var turnStart: Millis; var done = false; var stopped = false; var place: Session.Place? }
+    struct Log { var project: String; var last = 0.0; var turnStart: Millis; var done = false; var stopped = false; var place: Session.Place?; var stirred = 0.0 }
     private(set) var uses: [String: Use] = [:]
     private(set) var logs: [String: Log] = [:]
     private var projects: [String: String] = [:], titles: [String: (text: String, custom: Bool)] = [:]
@@ -35,6 +35,7 @@ final class ClaudeLogs {
                 use.cost = max(use.cost, weigh(model, u))
                 uses[reply] = use
             }
+            if d["isSidechain"] as? Bool == true { logs[id]?.stirred = t } // a busy subagent is a sign of life
             if d["isSidechain"] as? Bool == true || d["isMeta"] as? Bool == true { return }
             var s = logs[id] ?? Log(project: project, turnStart: t)
             if t < s.last { return }
@@ -54,8 +55,10 @@ final class ClaudeLogs {
         logs.compactMap { id, s in
             let quiet = now - s.last
             if quiet > 8 * hour || s.stopped || (!s.done && quiet > 30 * minute) { return nil }
-            return Session(id: id, provider: .claude, project: s.project, state: s.done ? .finished : .working,
-                           detail: s.done ? "Finished" : "Working", since: s.done ? s.last : s.turnStart, last: s.last, place: s.place, took: s.done ? s.last - s.turnStart : nil)
+            var out = Session(id: id, provider: .claude, project: s.project, state: s.done ? .finished : .working,
+                              detail: s.done ? "Finished" : "Working", since: s.done ? s.last : s.turnStart, last: s.last, place: s.place, took: s.done ? s.last - s.turnStart : nil)
+            out.began = s.turnStart
+            return out
         }
     }
 }
