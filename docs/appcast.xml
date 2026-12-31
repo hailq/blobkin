@@ -5,21 +5,22 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>Blobkin</title>
         <sparkle:bundleIdentifier>io.github.hailq.blobkin</sparkle:bundleIdentifier>
         <item>
-            <title>0.15</title>
-            <pubDate>Tue, 29 Dec 2026 00:16:47 +0700</pubDate>
+            <title>0.16</title>
+            <pubDate>Thu, 31 Dec 2026 11:44:06 +0700</pubDate>
             <link>https://hailq.github.io/blobkin/</link>
-            <sparkle:version>45</sparkle:version>
-            <sparkle:shortVersionString>0.15</sparkle:shortVersionString>
+            <sparkle:version>52</sparkle:version>
+            <sparkle:shortVersionString>0.16</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **Free time.** When nothing is running, Pip reads, waters a plant, plays with a yo-yo or dances. Late in the evening it dozes off.
-- **A breather after long work.** When a long session is done, Pip rests with a towel and a drink.
-- **Mute a project.** Click the small bell next to a session, and Pip ignores that project: no news, no questions, no workouts. Tokens and cookies still count, and "Unmute" is at the bottom of the same page.
-- **Fair warning.** Pip tells you in the afternoon when a day without a workout is about to cost it muscle.
+            <description sparkle:format="markdown"><![CDATA[- **A present and a book of tricks.** After this update, Pip has a box for you. The little book in the window lists everything Pip can do, and "Show me" makes Pip do it.
+- **Long tasks.** When one runs for more than 10 minutes, Pip looks at its watch and tells you. It also asks if you want to look when a task has gone silent. Choose the time, or switch it off, in Settings.
+- **Weather where you are.** Pip can ask macOS for your place, so you don't have to type a city. You can still type one instead.
+- **Sessions on another computer.** When the Claude app runs one over SSH, Pip lists it and tells you when it is finished.
+- **Tidier Settings.** Everything fits without scrolling. "Remove Claude Helper…" moved to the menu of the menu bar icon.
 ]]></description>
-            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.15/Blobkin-0.15.dmg" length="3736836" type="application/octet-stream" sparkle:edSignature="FstE36erUWNsvp+879+b7XW2L4i/ocQQUpzHrrwbX2+BvXZBo1UVw+LepzhNf8ZMsn8pFn69pBW/oG/qHe9RAg=="></enclosure>
+            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.16/Blobkin-0.16.dmg" length="4131656" type="application/octet-stream" sparkle:edSignature="hfTBSvX7XQYOtv04Yl+2KrWAzGPOXTSGCsqhI04t6qpPpxN+2oyknySQit2ROyjIO9wbwSP57NPaliKszC7OCw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: tZ5JTjE+TPmb5o9OiYvx6G1sZw2Z0t6xXfDy1oVHN2LchN6zJRqBbYP6MxITI6LfjdJZrqwOa9ddqg3VKZlhBg==
-length: 1801
+edSignature: PpIEQyaaSNTjeOM9zMF2DY2rPO42FNqDm/qDP8KaIxK4mfC9Ghq025p/A3SSuv4BKsBK8u26Qn2Dugg2cueYBw==
+length: 2005
 -->
