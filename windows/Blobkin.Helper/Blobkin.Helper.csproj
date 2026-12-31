@@ -16,6 +16,8 @@
     <PublishSingleFile>true</PublishSingleFile>
     <DebugType>none</DebugType>
     <PublishTrimmed Condition="'$(SelfContained)' == 'true'">true</PublishTrimmed>
+    <!-- Otherwise the trimmed files name the folder they were built in. -->
+    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Blobkin.Core/Blobkin.Core.csproj" />

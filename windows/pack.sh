@@ -13,6 +13,8 @@ cp -R publish/Blobkin/release_win-x64 "$name/App"
 cp publish/Blobkin.Helper/release_win-x64/blobkin-helper.exe "$name/App/"
 cp ../../checklist.html "$name/Checklist.html"
 cp ../../checklist.html "$name-checklist.html"
+# Nothing in it may name a folder of this computer.
+if grep -rlaF -e "$HOME" -e "$PWD" "$name"; then echo "These files name a private folder" >&2; exit 1; fi
 zip -qrX9 "$name.zip" "$name"
 ls -l "$name.zip" "$name-checklist.html"
 shasum -a 256 "$name.zip" "$name-checklist.html"
