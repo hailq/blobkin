@@ -9,7 +9,7 @@ COATS, HATS = ["mint", "pink", "lilac", "butter", "sky"], ["none", "flower", "be
 W, H = 150, 143
 
 def save(name, columns, pictures, w=W, h=H):
-    with open(f"{sys.argv[1]}/{name}.txt", "w") as f:
+    with open(f"{sys.argv[1]}/{name}.txt", "w", encoding="utf-8", newline="\n") as f:
         print(columns * w, -(-len(pictures) // columns) * h, file=f)
         for i, p in enumerate(pictures):
             if isinstance(p, tuple):
@@ -56,7 +56,7 @@ SKIES = [("-", 0, "-", 0, 0, 0, 0), ("sun", 20, 0, 50, 5, 20, 0.6), ("sun", 38, 
          ("fog", 9, 100, 99, 3, 20, 0.6), ("rain", 12, 90, 90, 10, 20, 0.3), ("rain", 12, 100, 95, 50, 20, 1), ("storm", 16, 100, 90, 30, 20, 1), ("snow", -2, 100, 90, 5, 20, 0.6), ("snow", -9, 100, 90, 45, 20, 1)]
 save("skies", 7, [("scene", n, t, *k) for n in (0, 1) for t in ("-", 3.3, 17.21) for k in SKIES], 340, 152)
 import re
-NAMES = [n for l in re.findall(r"^    case (\w+(?:, \w+){7})$", open("../Sources/BlobkinCore/Stickers.swift").read(), re.M) for n in l.split(", ")]
+NAMES = [n for l in re.findall(r"^    case (\w+(?:, \w+){7})$", open("../Sources/BlobkinCore/Stickers.swift", encoding="utf-8").read(), re.M) for n in l.split(", ")]
 assert len(NAMES) == 32, NAMES
 WRITTEN = ["three", "week", "month", "hundred"] # these have numbers on them, and every system has its own letters
 save("look-stickers", 8, [("sticker", n, "blob", "mint", 1) for n in NAMES] + [("sticker", n, "cat", "pink", 0) for n in NAMES[:8]], 150, 150)

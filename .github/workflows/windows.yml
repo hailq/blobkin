@@ -12,17 +12,19 @@ concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+defaults:
+  run:
+    shell: bash
+    working-directory: windows
+
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 30
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
-    defaults:
-      run:
-        shell: bash
-        working-directory: windows
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,19 +33,41 @@ jobs:
         with:
           dotnet-version: 10.0.405
       - name: Run the tests and play through the app
-        run: ./check.sh
-      - name: Build the download and let it draw
-        if: always()
         run: |
-          mkdir -p artifacts/pictures artifacts/trial
-          python compare/make-pictures.py artifacts/pictures
-          for p in Blobkin.Helper Blobkin; do dotnet publish $p -c Release -r win-x64 --self-contained --artifacts-path artifacts/win; done
-          artifacts/win/publish/Blobkin/release_win-x64/Blobkin.exe --draw artifacts/pictures/look-new.txt artifacts/trial/drawn.png
-          ls -l artifacts/trial/drawn.png
+          mkdir -p artifacts/trial
+          bad=0; ./check.sh > artifacts/trial/check.txt 2>&1 || bad=1
+          cat artifacts/trial/check.txt
+          # What failed is also shown on the page of the run.
+          if [ $bad = 1 ]; then echo "::error title=What failed::$(grep -v '^ok' artifacts/trial/check.txt | tr -d '\r' | head -c 6000 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; fi
+          exit $bad
       - name: Keep the pictures, all with made-up data
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pictures
           path: windows/artifacts/trial
+          retention-days: 7
+
+  download:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.405
+      - name: Build the download and let it draw
+        run: |
+          mkdir -p artifacts/pictures
+          python compare/make-pictures.py artifacts/pictures
+          for p in Blobkin.Helper Blobkin; do dotnet publish $p -c Release -r win-x64 --self-contained --artifacts-path artifacts/win; done
+          artifacts/win/publish/Blobkin/release_win-x64/Blobkin.exe --draw artifacts/pictures/look-new.txt artifacts/pictures/drawn.png
+          ls -l artifacts/pictures/drawn.png
+      - name: Keep what the download drew
+        uses: actions/upload-artifact@v4
+        with:
+          name: drawn
+          path: windows/artifacts/pictures/drawn.png
           retention-days: 7
