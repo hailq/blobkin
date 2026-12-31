@@ -58,9 +58,11 @@ To remove it, first right-click its menu bar icon and choose "Remove Claude Help
 - Mute a project: click the small bell next to a session, and Pip ignores everything from that project: no news, no questions, no workouts. Tokens and cookies still count. "Unmute" is at the bottom of the same page.
 - Sticker album: 32 stickers for moments together, like the first boop, a finished session, a first workout, a rainy day or a day off. An empty place tells you how to fill it. They never depend on tokens, none is ever lost, and the album stays on this Mac.
 - Focus timer: right-click the menu bar icon or the desktop pet and choose 15, 25 or 50 minutes. Pip puts on its glasses, the menu bar counts down, and only questions get through. At the end Pip cheers.
-- Updates: if you allow it, Blobkin looks for a new version once a day and tells you when there is one. It installs only after your click.
+- Updates: unless you switch it off, Blobkin looks for a new version once a day and tells you when there is one. It installs only after your click.
 - It can send a notification when a session needs you.
-- The first time, Pip says hello: a name and a color, then the Claude helper, notifications and opening at login. Nothing is on until you click it.
+- The first time, Pip says hello: a name and a color, then the Claude helper, notifications and opening at login. Nothing is on until you click it, except the switch for updates: it starts on, and counts once you click "Let’s go".
+
+- Sessions on another computer: when the Claude app runs one over SSH, Pip lists it, tells you when it takes long and when it is finished. It can’t hear questions from there.
 
 </details>
 
@@ -72,7 +74,7 @@ Blobkin works with files on this Mac. It has no account and no server. It goes o
   - With your location: Apple turns it into the name of the place (rounded to about 1 km), and [Open-Meteo](https://open-meteo.com) gets it rounded to about 10 km. It is looked up again every few hours, in case your Mac travels, and only the last place is kept, on this Mac.
   - With a typed city: Open-Meteo gets the name you type and then the city's position.
   - The air quality data comes from the Copernicus Atmosphere Monitoring Service (CAMS).
-- **Updates**, once you switch them on or choose "Check for Updates…": Blobkin reads a small list on its website, which GitHub hosts, and downloads a new version from GitHub. The request names Blobkin and its version, and nothing about you.
+- **Updates**, once the welcome is over with that switch on, or when you choose "Check for Updates…": Blobkin reads a small list on its website, which GitHub hosts, and downloads a new version from GitHub. The request names Blobkin and its version, and nothing about you.
 
 Nothing about your sessions ever leaves the Mac.
 

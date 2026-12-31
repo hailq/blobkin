@@ -6,7 +6,7 @@ import UserNotifications
 
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
-    static let focus = "focus", askedNotify = "askedNotify", helperNo = "helperNo", helperNoAt = "helperNoAt", askedUpdates = "askedUpdates"
+    static let focus = "focus", askedNotify = "askedNotify", helperNo = "helperNo", helperNoAt = "helperNoAt", wantsUpdates = "wantsUpdates", updatesDecided = "updatesDecided"
     static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", askedPlace = "askedPlace", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", muted = "muted", hinted = "hinted", longTasks = "longTasks", album = "album", friendsMet = "friendsMet"
     /// `drags` once someone knows how to shoo Pip.
     static let knowsShaking = 9

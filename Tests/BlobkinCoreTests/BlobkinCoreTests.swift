@@ -15,7 +15,7 @@ final class BlobkinCoreTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: home) }
 
     func engine() -> Engine {
-        Engine(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "COCKPIT_HOME": home.path + "/helper", "BLOBKIN_HOME": home.path + "/own"]))
+        Engine(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "CLAUDE_APP_RECORDS": home.path + "/records", "COCKPIT_HOME": home.path + "/helper", "BLOBKIN_HOME": home.path + "/own"]))
     }
     func stamp(_ t: Millis) -> String {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -99,7 +99,7 @@ final class BlobkinCoreTests: XCTestCase {
     // MARK: The helper
 
     var settings: URL { home.appendingPathComponent("claude/settings.json") }
-    var helper: Helper { Helper(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "BLOBKIN_HOME": home.path + "/it's own", "COCKPIT_HOME": home.path + "/helper"])) }
+    var helper: Helper { Helper(.init(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "BLOBKIN_HOME": home.path + "/it's own", "CLAUDE_APP_RECORDS": home.path + "/records", "COCKPIT_HOME": home.path + "/helper"])) }
     /// The real program, built next to the tests.
     var program: String { Bundle(for: Self.self).bundleURL.deletingLastPathComponent().path + "/blobkin-helper" }
     func text() throws -> String { try String(contentsOf: settings, encoding: .utf8) }
@@ -192,7 +192,7 @@ final class BlobkinCoreTests: XCTestCase {
         let folder = Notes(folder: home.path + "/it's own"), files = try FileManager.default.contentsOfDirectory(atPath: folder.events)
         let note = try String(contentsOfFile: folder.events + "/" + files[0], encoding: .utf8)
         XCTAssertFalse(note.contains("private")); XCTAssertFalse(note.contains("secret")); XCTAssertTrue(helper.heard)
-        let places = Engine.Places(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "BLOBKIN_HOME": home.path + "/it's own", "COCKPIT_HOME": home.path + "/helper"])
+        let places = Engine.Places(env: ["CLAUDE_CONFIG_DIR": home.path + "/claude", "CODEX_HOME": home.path + "/codex", "BLOBKIN_HOME": home.path + "/it's own", "CLAUDE_APP_RECORDS": home.path + "/records", "COCKPIT_HOME": home.path + "/helper"])
         let e = Engine(places)
         XCTAssertEqual(e.collect().sessions.map(\.detail), ["Wants to run a command"]); XCTAssertEqual(e.collect().sessions[0].project, "shop")
 
@@ -680,6 +680,44 @@ final class BlobkinCoreTests: XCTestCase {
         // Cities from before are typed ones.
         let old = try JSONDecoder().decode(City.self, from: Data(#"{"name":"London","region":"England","lat":51.51,"lon":-0.13}"#.utf8))
         XCTAssertNil(old.here); XCTAssertEqual(try JSONDecoder().decode(City.self, from: JSONEncoder().encode(hanoi)), hanoi)
+    }
+
+    func testFaraway() throws {
+        let folder = home.appendingPathComponent("records/a/b"), e = engine()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var age = 0.0
+        func write(_ name: String, _ change: JSON) throws {
+            var d: JSON = ["cliSessionId": name, "title": "Far " + name, "cwd": "/Users/x/far", "sshConfig": ["sshHost": "mini"], "sshReattach": ["midTurn": true], "lastTurnEdgeAt": t0, "lastActivityAt": t0 + minute]
+            d.merge(change) { $1 }
+            let f = folder.appendingPathComponent("local_\(name).json")
+            try JSONSerialization.data(withJSONObject: d).write(to: f)
+            age += 1 // each version of the file has its own time
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: t0 / 1000 + age)], ofItemAtPath: f.path)
+        }
+        func see(_ minutes: Double) -> [String: Session] { Dictionary(uniqueKeysWithValues: e.collect(now: t0 + minutes * minute).sessions.map { ($0.id, $0) }) }
+        try write("one", [:]); try write("here", ["sshConfig": NSNull()]); try write("away", ["isArchived": true])
+        var s = see(12)
+        XCTAssertEqual(Set(s.keys), ["one"], "sessions on this Mac and archived ones are not listed")
+        XCTAssertEqual(s["one"]?.state, .working); XCTAssertEqual(s["one"]?.began, t0); XCTAssertEqual(s["one"]?.last, t0 + minute)
+        XCTAssertEqual(s["one"]?.name, "Far one"); XCTAssertEqual(s["one"]?.project, "far"); XCTAssertEqual(s["one"]?.place, .claudeApp)
+        // Half a file: the last good answer stays.
+        try Data("{".utf8).write(to: folder.appendingPathComponent("local_one.json"))
+        XCTAssertEqual(see(13)["one"]?.state, .working)
+        try write("one", ["sshReattach": NSNull()])
+        XCTAssertEqual(see(14)["one"]?.state, .working, "connecting again is not the end")
+        try write("one", ["sshReattach": ["midTurn": false], "lastTurnEdgeAt": t0 + 20 * minute, "lastActivityAt": t0 + 20 * minute])
+        s = see(21)
+        XCTAssertEqual(s["one"]?.state, .finished); XCTAssertEqual(s["one"]?.took, 20 * minute)
+        try write("one", ["sshReattach": NSNull(), "lastTurnEdgeAt": t0 + 20 * minute, "lastActivityAt": t0 + 20 * minute])
+        XCTAssertEqual(see(22)["one"]?.took, 20 * minute, "a later version of the record keeps it")
+        try write("lost", [:])
+        XCTAssertNotNil(see(60)["lost"]); XCTAssertNil(see(125)["lost"], "a lost connection does not work forever")
+        // The same session with a log here: the newer one counts, and never both.
+        try append("claude/projects/a/both.jsonl", [reply(t0 - minute, id: "m1", output: 5, stop: "end_turn", session: "both")])
+        try write("both", [:])
+        XCTAssertEqual(see(2)["both"]?.state, .working)
+        try append("claude/projects/a/both.jsonl", [reply(t0 + 2 * minute, id: "m2", output: 5, stop: "end_turn", session: "both")])
+        XCTAssertEqual(see(3)["both"]?.state, .finished)
     }
 
     func testLongRuns() {

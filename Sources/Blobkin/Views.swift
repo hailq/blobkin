@@ -187,7 +187,6 @@ struct Home: View {
     @ObservedObject var sky: Sky
     @AppStorage(Key.notify) private var notify = false
     @AppStorage(Key.askedNotify) private var asked = false
-    @AppStorage(Key.askedUpdates) private var askedUpdates = false
     @AppStorage(Key.askedPet) private var askedPet = false
     @AppStorage(Key.pet) private var pet = false
 
@@ -231,13 +230,13 @@ struct Home: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
-                    } else if store.updates.possible, !askedUpdates, !store.updates.on {
+                    } else if store.updates.asks {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("May I look for a new version of myself once a day?").font(.pip(13, .semibold)).fixedSize(horizontal: false, vertical: true)
-                            Text("I’d ask GitHub, and tell it nothing about you. You always decide when to update.").font(.pip(12)).fixedSize(horizontal: false, vertical: true)
+                            Text("I may be missing new tricks. May I check for updates?").font(.pip(13, .semibold)).fixedSize(horizontal: false, vertical: true)
+                            Text("I’d ask GitHub once a day, and tell it nothing about you. You always decide when to update.").font(.pip(12)).fixedSize(horizontal: false, vertical: true)
                             HStack {
-                                Pill("Yes, please", hot: true) { askedUpdates = true; store.updates.on = true }
-                                Pill("No, thanks") { askedUpdates = true }
+                                Pill("Yes, please", hot: true) { store.updates.decide(true) }
+                                Pill("No, thanks") { store.updates.decide(false) }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
@@ -503,8 +502,8 @@ struct Settings: View {
                         SmallSwitch(title: "Refill times", help: "Shows when each limit fills up again", on: $exact)
                         SmallSwitch(title: "Quiet mode", help: "No movement and no sounds", on: $quiet)
                         SmallSwitch(title: "Open at login", help: "Blobkin is there when your Mac starts", on: loginSwitch($login))
-                        if store.updates.possible || args.contains("--every-row") {
-                            SmallSwitch(title: "Updates", help: "Looks for a new version once a day", on: Binding(get: { store.updates.on }, set: { store.updates.on = $0; UserDefaults.standard.set(true, forKey: Key.askedUpdates) }))
+                        if store.updates.possible {
+                            SmallSwitch(title: "Updates", help: "Looks for a new version once a day", on: Binding(get: { store.updates.on }, set: { store.updates.decide($0) }))
                         }
                     }
                     .padding(.top, 2)
