@@ -27,8 +27,8 @@ static class Program
             return;
         }
         if (!Here.First(() => Dispatcher.UIThread.Post(() => (Application.Current as App)?.OpenAtTray()))) return;
-        // In previews every build is open, and Pip's menu can start each workout and pastime.
-        Gym.Preview = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.EndsWith("-preview") == true;
+        // In test versions, like 0.15.0-test, every build is open, and Pip's menu can start each workout and pastime.
+        Gym.Preview = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Contains('-') == true;
         App.NewStore = () =>
         {
             // Made-up data, to try a mood: Blobkin --demo wave

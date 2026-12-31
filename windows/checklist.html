@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blobkin 0.15 for Windows: test checklist</title>
+<style>
+  :root { --ink: #43203f; --soft: #6f4d69; --card: #fff8f1; --line: #e8cfc6; --berry: #b3275a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--card); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 8px; }
+  p, ul, ol { margin: 8px 0; } li { margin: 4px 0; }
+  .soft { color: var(--soft); }
+  .care { border: 2px solid var(--berry); border-radius: 12px; padding: 10px 16px; margin: 14px 0; }
+  .item { border-top: 1px solid var(--line); padding: 12px 0; break-inside: avoid; }
+  .item h3 { font-size: 16px; margin: 0 0 2px; }
+  .item p { margin: 2px 0; }
+  .answer { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 8px; }
+  .answer label { display: inline-flex; gap: 6px; align-items: center; min-height: 28px; }
+  .answer input[type=radio] { width: 18px; height: 18px; accent-color: var(--berry); }
+  .answer input[type=text] { flex: 1 1 240px; }
+  input[type=text], textarea { font: inherit; color: inherit; background: #fff; border: 1px solid #927088; border-radius: 8px; padding: 6px 10px; }
+  .pc label { display: block; margin: 10px 0; } .pc input { display: block; width: 100%; margin-top: 2px; }
+  textarea { width: 100%; height: 220px; margin-top: 10px; }
+  button { font: inherit; font-weight: 600; color: #fff; background: var(--berry); border: 0; border-radius: 20px; padding: 10px 22px; cursor: pointer; }
+  :focus-visible { outline: 3px solid #5b4bc4; outline-offset: 2px; }
+  code { font-family: Consolas, monospace; font-size: 15px; background: #ffe9e0; border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+  @media print { main { max-width: none; padding: 0; } body { background: #fff; font-size: 12px; } button, #text { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Blobkin 0.15 for Windows: test checklist</h1>
+<p>Thank you for helping! The first part takes about 30 minutes. You do not need to know anything about programming, and you can stop at any time.</p>
+
+<h2>What is Blobkin?</h2>
+<p>Blobkin is a small app with a friendly blob called Pip. Pip can sit on your desktop and shows what the AI helpers Claude Code and Codex are doing. You can test most of it without having either of them.</p>
+<ul>
+  <li><b>What it reads:</b> log files that Claude Code and Codex already keep on your PC. From these it takes project and session names, times, what a session is doing (for example “Editing files”), token counts and limits.</li>
+  <li><b>What it never takes:</b> the log files also contain your conversations. Blobkin does not save, show or send what you or the AI wrote.</li>
+  <li><b>What it sends:</b> nothing. It only goes online if you type a city for the weather in Settings. Then the weather service open-meteo.com gets the city.</li>
+</ul>
+<p>This is an early test version. It has passed automatic tests on Windows, but nobody has used it on a normal Windows PC yet.</p>
+
+<h2>Start it</h2>
+<p class="soft">You need Windows 10 or 11.</p>
+<ol>
+  <li>Right-click the file <b>Blobkin-0.15-windows-test.zip</b> and choose <b>Extract All</b>. Pick a place where the folder can stay during the test, for example Documents.</li>
+  <li>Open the new folder, and in it the folder <b>App</b>. There are many files. Look for the one called <b>Blobkin</b> with the type <b>Application</b> (it may be shown as Blobkin.exe) and double-click it.</li>
+</ol>
+<div class="care">
+  <p><b>Windows will probably warn you.</b> A blue window says “Windows protected your PC”, because this test version is not signed. That means Windows cannot tell who made it.</p>
+  <p>Only go on if you got this file <b>directly from the person who asked you to test it</b>. Then click <b>More info</b> and <b>Run anyway</b>. If you are not sure, click <b>Don’t run</b> and ask that person first.</p>
+  <p>If Windows or your antivirus blocks or removes the file, please stop there and tell us. <b>Do not switch off</b> Windows security or your antivirus.</p>
+</div>
+
+<h2>Things to try</h2>
+<p>The most important ones come first. Click Yes if it works as described. Your answers are remembered in this browser on your PC.</p>
+<div id="everyone"></div>
+
+<h2>Only if you use Claude Code or Codex</h2>
+<p>Please make a safety copy first: in the folder <code>%USERPROFILE%\.claude</code>, copy the file <b>settings.json</b>, if there is one. The helper adds a few lines to it.</p>
+<div id="coders"></div>
+
+<h2>What to send back</h2>
+<div class="pc" id="pc"></div>
+<p>Click the button, paste the text into a message to the person who asked you, and add screenshots of anything that looks wrong (<b>Windows key + Shift + S</b>).</p>
+<p><b>Before you send a screenshot,</b> hide the names of private projects and anything else that is private. The same goes for your notes.</p>
+<p><button id="copy" type="button">Copy my answers</button> <span id="said" role="status"></span></p>
+<textarea id="text" readonly hidden aria-label="Your answers as text"></textarea>
+
+<h2>Remove everything again</h2>
+<p>Please keep this order.</p>
+<ol>
+  <li>If you switched on the <b>Claude helper</b>: click Pip’s icon near the clock, then <b>Settings</b>, and switch it off. This takes its lines out of Claude Code’s settings again.</li>
+  <li>In the same place, switch off <b>Open at login</b>, if it is on.</li>
+  <li>Right-click Pip’s icon near the clock and choose <b>Quit Blobkin</b>.</li>
+  <li>Delete the folder you extracted and the zip file.</li>
+  <li>Press <b>Windows key + R</b>, type <code>%LOCALAPPDATA%</code> and press Enter. Delete only the folder called <b>Blobkin</b> there. Its full path is <code>C:\Users\(your name)\AppData\Local\Blobkin</code>. It holds Blobkin’s settings and notes.</li>
+</ol>
+</main>
+<script>
+const everyone = [
+  ["Pip appears", "Start Blobkin. Click “Nice to meet you” and then “Next”. If you see “Not now” there, click that for the moment. Then click “Come out!”, “Next” and “Let’s go”.", "A window opens in the corner near the clock. After “Come out!” Pip hops onto your desktop. If the window closes, click Pip’s icon near the clock, and it goes on where you were."],
+  ["Pip moves smoothly", "Right-click Pip on the desktop, choose “Try a Workout (Preview)…” and then “Running”.", "Pip runs for about a minute, without jerking or flickering. If animations are off in Windows, or energy saver is on, Pip stands still on purpose. Please note that."],
+  ["Dragging", "Hold the left mouse button on Pip and carry it to the middle of the screen.", "Pip follows the mouse, swings a little, and stays where you let go."],
+  ["Same place after a restart", "Right-click Pip’s icon near the clock and choose “Quit Blobkin”. Then start Blobkin again.", "Pip comes back to the same place. The window does not open this time."],
+  ["Clicking next to Pip", "Put another window behind Pip. Click the empty space just beside Pip’s head.", "The click reaches the window behind, as if Pip were not there."],
+  ["Pip leaves the keyboard alone", "Type something in Notepad. Click Pip once, and go on typing without clicking Notepad again.", "Pip says something, and your letters still appear in Notepad."],
+  ["Icon near the clock", "Find Pip’s icon near the clock. It may be behind the small arrow (^). Click it, click somewhere else, then right-click it.", "The first click opens the window, and clicking elsewhere closes it. The right-click shows “Open Blobkin”, “Focus” and “Quit Blobkin”."],
+  ["Shaking", "Move the mouse quickly left and right over Pip. When it has landed, do it again right away.", "The first time Pip hops to another corner. The second time it hides at the side of the screen and only looks out. Click it, and it comes back."],
+  ["Hiding at the edge", "Drag Pip against the left or right edge of the screen and let go. (Not at a side where a second screen follows.)", "Pip hides behind the edge and looks out. A click brings it back."],
+  ["Several screens, or larger text", "With two screens: drag Pip to the other one and double-click it. With one screen: in Windows open Settings, System, Display, and change “Scale”. Change it back afterwards.", "Pip and its window look sharp, have a sensible size and are completely visible."],
+  ["Open at login", "Click Pip’s icon near the clock, then “Settings”, and switch on “Open at login”. Restart the PC.", "After you sign in, Blobkin starts by itself and Pip is in its old place."],
+  ["Sound and notification", "In Settings, switch on “Notifications”. Right-click Pip’s icon near the clock, choose “Focus” and “15 Minutes”. Then right-click Pip on the desktop and choose “Hide from the Desktop”. Wait 15 minutes.", "You hear a sound, and a small card “Time’s up!” appears in the corner near the clock. To get Pip back, switch on “Desktop pet” in Settings."],
+  ["Memory", "Press Ctrl + Shift + Esc to open the Task Manager and find Blobkin. Leave the mouse still for a moment.", "On our test computer it used up to 180 MB. Please write its memory and CPU numbers in the note."],
+  ["A cookie", "Right-click Pip, choose “Give a Cookie”, and drag the cookie to Pip’s mouth.", "Pip opens its mouth, eats the cookie and says thank you."],
+];
+const coders = [
+  ["Sessions show up", "Use Claude Code or Codex as usual. Then click Pip’s icon near the clock.", "“Home” shows your session with the project’s name and what it is doing. “Tokens” shows today’s tokens."],
+  ["The helper goes on", "In Blobkin’s Settings, switch on “Claude helper”. Then start a new Claude Code session in a terminal and send a message.", "The text at the switch changes to “Hears questions and sees Claude’s limits”. With a Claude plan that has limits, they show up as cookies on “Home”."],
+  ["Questions", "Let Claude Code do something it has to ask you about first.", "Pip waves and says which project has a question. When you have answered, that goes away."],
+  ["No black windows", "Watch the screen while Claude Code works with the helper switched on.", "No black windows flash up, not even for a moment."],
+  ["Show me", "When Pip says that a session needs you, click “Show me”.", "The window with that session comes to the front. Please note which app you use, for example Windows Terminal or the Claude app."],
+  ["Status line", "Look at the line at the bottom of Claude Code in the terminal.", "If you had your own status line, it looks the same as before. If you had none, there is a short new one, for example “Opus | 5h 42%”."],
+  ["The helper goes off", "Switch “Claude helper” off again and start a new Claude Code session.", "Claude Code works as before, with your old status line or with none."],
+];
+const pc = ["Windows version (press Windows key + R, type winver, press Enter)", "Screens: how many, and which “Scale” (Settings, System, Display)", "Are animations on in Windows? (Settings, Accessibility, Visual effects)", "Only for Claude Code: is Git for Windows installed?", "Anything else you noticed, good or bad"];
+
+let kept = {};
+try { kept = JSON.parse(localStorage.getItem("blobkin-0.15-test")) || {}; } catch { }
+function keep(key, value) { kept[key] = value; try { localStorage.setItem("blobkin-0.15-test", JSON.stringify(kept)); } catch { } }
+function make(tag, words, ...inside) { const e = document.createElement(tag); if (words) e.textContent = words; e.append(...inside); return e; }
+function field(key, label) {
+  const i = make("input"); i.type = "text"; i.value = kept[key] || "";
+  if (label) { i.placeholder = "Note"; i.setAttribute("aria-label", label); }
+  i.addEventListener("input", () => keep(key, i.value));
+  return i;
+}
+function fill(id, items) {
+  items.forEach(([name, act, want], n) => {
+    const key = id + n, answer = make("div"); answer.className = "answer";
+    for (const word of ["Yes", "No", "Not tried"]) {
+      const r = make("input"); r.type = "radio"; r.name = key; r.checked = kept[key] === word;
+      r.addEventListener("change", () => keep(key, word));
+      answer.append(make("label", "", r, word));
+    }
+    answer.append(field(key + "note", "Note for " + name));
+    const item = make("section", "", make("h3", `${n + 1}. ${name}`), make("p", act), make("p", "", make("b", "What should happen: "), want), answer);
+    item.className = "item";
+    document.getElementById(id).append(item);
+  });
+}
+fill("everyone", everyone); fill("coders", coders);
+pc.forEach((q, n) => document.getElementById("pc").append(make("label", q, field("pc" + n))));
+
+document.getElementById("copy").addEventListener("click", async () => {
+  const lines = ["Blobkin 0.15 for Windows, test answers", ""];
+  const list = (id, title, items) => { lines.push(title); items.forEach(([name], n) => lines.push(`${n + 1}. ${name}: ${kept[id + n] || "no answer"}${kept[id + n + "note"] ? ". " + kept[id + n + "note"] : ""}`)); lines.push(""); };
+  pc.forEach((q, n) => lines.push(`${q.replace(/ \(.*\)$/, "")}: ${kept["pc" + n] || "no answer"}`)); lines.push("");
+  list("everyone", "Things to try", everyone); list("coders", "Claude Code or Codex", coders);
+  const box = document.getElementById("text"), said = document.getElementById("said");
+  box.value = lines.join("\n"); box.hidden = false; box.select();
+  let done = false;
+  try { await navigator.clipboard.writeText(box.value); done = true; } catch { done = document.execCommand("copy"); }
+  said.textContent = done ? "Copied. Now paste it into your message." : "Please copy the text below yourself with Ctrl + C.";
+});
+</script>
+</body>
+</html>
