@@ -54,6 +54,9 @@ final class Pet: NSObject {
     private var shake = Shake(), lastPoint: CGPoint?, shooed = Date.distantPast, travelling = false
     /// Where Pip hides. It looks out unless something needs you, and `peeks` is how it stands right now.
     private(set) var edge = Shoo.Edge(rawValue: UserDefaults.standard.string(forKey: Key.petEdge) ?? "") { didSet { UserDefaults.standard.set(edge?.rawValue, forKey: Key.petEdge) } }
+    /// The trick Pip shows right now, and what comes when it has hopped out for that.
+    private var act: Trick?, acts = 0, visiting = false, debut: (() -> Void)?, staged = false
+    private var box: Treat?
     private var tidings = Tidings(), absence = Absence(), told = Set<String>()
     /// Where the window is, so Pip can hop out of it when it is let out.
     var doorway: () -> CGRect? = { nil }
@@ -101,8 +104,8 @@ final class Pet: NSObject {
     }
 
     func update() {
-        guard UserDefaults.standard.bool(forKey: Key.pet) else {
-            if body != nil { halt(); carried = false; putAway(); mouse.forEach(NSEvent.removeMonitor); mouse = []; bubble?.orderOut(nil); body?.orderOut(nil); body?.contentView = nil; view = nil; bubble = nil; body = nil; said = nil }
+        guard UserDefaults.standard.bool(forKey: Key.pet) || visiting else {
+            if body != nil { halt(); carried = false; act = nil; putAway(); takeBox(); mouse.forEach(NSEvent.removeMonitor); mouse = []; bubble?.orderOut(nil); body?.orderOut(nil); body?.contentView = nil; view = nil; bubble = nil; body = nil; said = nil }
             return
         }
         if body == nil { show() }
@@ -113,6 +116,7 @@ final class Pet: NSObject {
         if hungry, !wasHungry, edge == nil { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
         greet()
+        present()
         clockIn()
         grow()
         shrink()
@@ -173,6 +177,7 @@ final class Pet: NSObject {
     private func clockIn() {
         guard question == nil, talk == nil, !travelling, !carried, treat == nil, !dizzy, store.focus.timer == nil, store.focus.finished == nil, !UserDefaults.standard.bool(forKey: Key.quiet),
               Self.idle < Absence.back, Welcome.over(UserDefaults.standard.integer(forKey: Key.welcome)) || store.isDemo, let n = store.longNews() else { return }
+        store.tricks.know(.watch)
         let there = n.session.map { store.app(for: $0) != nil }
         say(Say(title: n.title, text: n.text, button: there == nil ? "Open Blobkin" : there! ? "Show me" : "Got it", also: there == false ? nil : "Got it", session: n.session, watch: true), for: 12)
     }
@@ -256,7 +261,10 @@ final class Pet: NSObject {
         let start = Self.testing ? CGPoint(x: area.minX + 60, y: area.maxY - 300) : Self.onScreen(CGPoint(x: home.x > door.midX ? door.maxX - 20 : door.minX - size.width + 20, y: door.minY + 60), [area])
         let knows = UserDefaults.standard.integer(forKey: Key.drags) >= Key.knowsShaking
         if lively { b.setFrameOrigin(start) }
-        go(home) { [weak self] in self?.say(knows ? Say(text: "Here I am!") : Say(title: "Here I am!", text: "Now shake the pointer over me."), for: knows ? 3 : 12) }
+        go(home) { [weak self] in
+            if let d = self?.debut { self?.debut = nil; d(); return }
+            self?.say(knows ? Say(text: "Here I am!") : Say(title: "Here I am!", text: "Now shake the pointer over me."), for: knows ? 3 : 12)
+        }
     }
 
     /// Only Pip itself takes clicks. Everything around it, like the room for hats, belongs to the window behind.
@@ -283,8 +291,9 @@ final class Pet: NSObject {
         let u = UserDefaults.standard
         // Muscles come out at rest, and at the machines only for a proper boop.
         let busy = travelling || carried, watch = words?.watch == true && !dizzy && mouth == nil && tilt == nil && !busy
+        let showing = busy ? nil : act, desk = showing == .focus || showing == .workout
         let moment = flexing && !watch && !dizzy && mouth == nil && tilt == nil
-        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil || moment || watch ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: busy, build: tilt != nil ? .soft : store.gym.build, workout: busy || watch ? nil : store.workout, flex: moment || store.victory && !watch, watch: watch, pastime: store.pastime)
+        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil || moment || watch ? .happy : desk ? .focus : showing != nil ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: busy, build: tilt != nil ? .soft : store.gym.build, workout: busy || watch ? nil : desk ? (showing == .workout ? .lift : nil) : store.workout, flex: moment || store.victory && !watch && showing == nil, watch: watch, pastime: showing == nil ? store.pastime : nil)
         let now = busy ? nil : blob.mood == .focus ? blob.workout?.rawValue : blob.rest?.rawValue
         view?.show(blob, moving: lively && seen && !onTheMove && !moment && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
         if now != machine { machine = now; if lively, seen, !onTheMove, !moment { view?.play(.swap) } }
@@ -329,7 +338,7 @@ final class Pet: NSObject {
                 guard let self else { return }
                 self.quiet()
                 if w.watch, pressed == "Got it" { return } // the work goes on, so its line stays
-                guard let s = w.session else { if pressed == "Got it" { store.focus.putAway() } else if pressed == "What’s new?" { store.updates.check() } else { self.goTo(pressed == "Open the album" ? .stickers : .home) }; return }
+                guard let s = w.session else { if pressed == "Got it" { store.focus.putAway() } else if pressed == "What’s new?" { store.updates.check() } else { self.goTo(pressed == "Open the album" ? .stickers : pressed == "Open it" ? .present : .home) }; return }
                 if pressed == "Show me" { store.show(s) } else { store.dismiss(s) }
             })
             let p = bubble ?? Self.panel(.zero)
@@ -371,7 +380,7 @@ final class Pet: NSObject {
         if peeks { comeOut(); return }
         let friend = Friend.chosen, asleep = store.mood == .nap
         if twirl() { return }
-        store.album.add(.boop)
+        earn(.boop)
         // Strong friends like to show it, every other time.
         let proud = !asleep && spot == .face && boops % 2 == 0 && store.mood != .wave && store.gym.build > .soft
         if proud { flex(for: 1.8) }
@@ -392,7 +401,7 @@ final class Pet: NSObject {
     @discardableResult func twirl() -> Bool {
         if dizzy || mouth == .munch { return true }
         guard spin.click(at: Date()), store.mood != .nap else { return false }
-        dizzy = true; store.album.add(.dizzy)
+        dizzy = true; earn(.dizzy)
         paint()
         say(Say(title: "Whoa…", text: "Everything is spinning!"), for: 4)
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.dizzy = false; self?.paint() }
@@ -404,7 +413,7 @@ final class Pet: NSObject {
         CATransaction.begin(); defer { CATransaction.commit() }
         if !carried {
             // Picked up, maybe in the middle of a hop.
-            halt(); carried = true; edge = nil; peeks = false; swing = Swing(); lastX = o.x; twist = 0
+            halt(); takeBox(); carried = true; edge = nil; peeks = false; swing = Swing(); lastX = o.x; twist = 0
             let was = tilt
             tilt = nil; if was == nil { paint() } else { tilt = was }
             if lively { run(3600) { [weak self] _, dt in self?.dangle(dt) } }
@@ -480,17 +489,18 @@ final class Pet: NSObject {
     /// Shaken: to a better corner first, and behind the edge when that was not enough.
     private func shoo(now: Date) {
         UserDefaults.standard.set(Key.knowsShaking, forKey: Key.drags) // knows the trick already
-        defer { store.album.add(.shoo) }
+        defer { earn(.shoo) }
         if now.timeIntervalSince(shooed) < 15, tuck() { return }
         shooed = now
         moveOver()
     }
-    @objc func moveOver() {
+    @objc func moveOver() { hopAside(Say(text: "Oops, sorry!"), for: 2) }
+    private func hopAside(_ words: Say, for seconds: Double) {
         guard let b = body, !travelling else { return }
         let s = stage(b), to = Shoo.corner(b.frame, in: s.area, window: Self.windowInUse, pointer: lastPoint ?? CGPoint(x: b.frame.midX, y: b.frame.midY))
         edge = nil; peeks = false; tilt = nil
         UserDefaults.standard.set(to.x, forKey: Key.petX); UserDefaults.standard.set(to.y, forKey: Key.petY)
-        go(to) { [weak self] in self?.say(Say(text: "Oops, sorry!"), for: 2) }
+        go(to) { [weak self] in self?.say(words, for: seconds) }
     }
     /// Behind the nearer edge.
     @discardableResult func tuck() -> Bool {
@@ -503,7 +513,7 @@ final class Pet: NSObject {
     private func duck(behind e: Shoo.Edge) {
         edge = e
         if treat != nil { putAway() }
-        defer { store.album.add(.peek) }
+        defer { earn(.peek) }
         talks += 1; talk = nil; chatting = false
         settle()
     }
@@ -554,7 +564,7 @@ final class Pet: NSObject {
     private func go(_ to: CGPoint, then done: (() -> Void)? = nil) {
         guard let b = body else { return }
         CATransaction.begin(); defer { CATransaction.commit() }
-        travelling = true
+        travelling = true; takeBox()
         paint(); speak()
         guard lively else { arrive(to, done); return }
         let walk = Walk(from: b.frame.origin, to: to)
@@ -593,9 +603,76 @@ final class Pet: NSObject {
         store.free.addItems(to: m)
         if !peeks { m.addItem(withTitle: "Move Over", action: #selector(moveOver), keyEquivalent: "").target = self }
         if !peeks { m.addItem(withTitle: treat == nil ? "Give a Cookie" : "Put the Cookie Away", action: #selector(cookie), keyEquivalent: "").target = self }
+        m.addItem(withTitle: "What Can You Do?", action: #selector(openBook), keyEquivalent: "").target = self
         m.addItem(withTitle: "Hide from the Desktop", action: #selector(hide), keyEquivalent: "").target = self
         return m
     }
+    // MARK: Tricks
+
+    /// Stickers are for what people do, not for what Pip shows by itself.
+    private func earn(_ s: Sticker) { if !staged { store.album.add(s) } }
+    @objc private func openBook() { goTo(.tricks) }
+
+    /// Shows a trick from the book. A Pip that lives inside comes out for it and goes back in, and a hidden one hides again.
+    func perform(_ t: Trick) {
+        store.tricks.know(t)
+        guard !travelling, !carried, !dizzy, mouth != .munch else { return }
+        acts += 1
+        if act != nil { act = nil; quiet() }
+        let hid = edge != nil && body != nil
+        let start = { [weak self] in guard let self else { return }; self.show(t, hid: hid) }
+        if body == nil {
+            visiting = true; debut = start; edge = nil
+            update()
+            if !travelling, let d = debut { debut = nil; d() } // without a window to come from
+        } else if hid { edge = nil; settle(start) } else { start() }
+    }
+    private func show(_ t: Trick, hid: Bool) {
+        let mine = acts, line = Say(title: t.title, text: t.line, watch: t == .watch)
+        var seconds = 7.0
+        act = t
+        switch t {
+        case .boop: staged = true; chatting = false; boop(); staged = false
+        case .shake: seconds = 10; hopAside(line, for: 8)
+        case .edge:
+            guard let b = body, case let s = stage(b), let e = Shoo.edge(b.frame, screen: s.screen, area: s.area, others: s.others) else { say(Say(title: t.title, text: "There’s no free side here. Try it on another screen."), for: 6); break }
+            seconds = 8; edge = e
+            settle { [weak self] in self?.say(line, for: 5) }
+        case .cookie: seconds = 20; if treat == nil { cookie() }; say(line, for: 7)
+        default: say(line, for: 6.5)
+        }
+        paint()
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.bow(mine, t, hid: hid) }
+    }
+    /// The end of the show.
+    private func bow(_ mine: Int, _ t: Trick, hid: Bool) {
+        guard acts == mine else { return }
+        // Not while it hops, hangs in the hand or eats.
+        if travelling || carried || mouth != nil || dizzy { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.bow(mine, t, hid: hid) }; return }
+        act = nil
+        if visiting { visiting = false; edge = nil; quiet(); update() }
+        else if hid, edge == nil { staged = true; tuck(); staged = false }
+        else if !hid, t == .edge, edge != nil { comeOut() }
+        else { paint() }
+    }
+
+    /// After an update Pip has a box with it, once, when someone is there. The window keeps it for later.
+    private func present() {
+        guard !store.tricks.present.isEmpty else { takeBox(); return }
+        guard !store.tricks.offered, box == nil, treat == nil, act == nil, !visiting, question == nil, talk == nil, !peeks, !travelling, !carried, store.focus.timer == nil, !UserDefaults.standard.bool(forKey: Key.quiet),
+              Self.idle < Absence.back, let f = body?.frame else { return }
+        store.tricks.offer()
+        let area = body?.screen?.visibleFrame ?? f.insetBy(dx: -300, dy: -300)
+        let b = Treat(at: CGPoint(x: f.minX - area.minX > area.maxX - f.maxX ? f.minX - 32 : f.maxX + 32, y: f.minY + 40), panel: Self.panel(Treat.boxed), box: true)
+        b.onClick = { [weak self] in self?.goTo(.present) }
+        box = b
+        say(Say(title: "I brought you something!", text: "I learned new tricks with the update.", button: "Open it"), for: 12)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 600) { [weak self, weak b] in if let b, self?.box === b { self?.takeBox() } }
+    }
+    private func takeBox() { box?.close(); box = nil }
+    /// For tests.
+    var boxPanel: NSPanel? { box?.panel }
+
     // MARK: Cookies
 
     private var lips: CGPoint { CGPoint(x: (body?.frame.minX ?? 0) + 72, y: (body?.frame.minY ?? 0) + 44) }
@@ -605,6 +682,7 @@ final class Pet: NSObject {
     @objc func cookie() {
         guard treat == nil else { putAway(); return }
         guard let f = body?.frame, mouth != .munch else { return }
+        takeBox() // the same spot
         let area = body?.screen?.visibleFrame ?? f.insetBy(dx: -300, dy: -300)
         let t = Treat(at: CGPoint(x: f.minX - area.minX > area.maxX - f.maxX ? f.minX - 26 : f.maxX + 26, y: f.minY + 30), panel: Self.panel(Treat.size))
         t.onDrag = { [weak self] p in
@@ -627,13 +705,13 @@ final class Pet: NSObject {
         guard case .yum(let n) = tummy.offer(at: Date()) else {
             if lively { view?.play(Touch.Move(seconds: 0.8, poses: [.init(), .init(turn: 4), .init(turn: -4), .init(turn: 3), .init()])) }
             say(Say(title: "I’m so full!", text: "I’ll save it for later."), for: 3.5)
-            store.album.add(.full)
+            earn(.full)
             return
         }
         mouth = .munch
         paint()
         say(Say(text: "Nom nom nom…"), for: Blob.meal + 0.2)
-        store.album.add(.cookie)
+        earn(.cookie)
         DispatchQueue.main.asyncAfter(deadline: .now() + Blob.meal) { [weak self] in
             guard let self else { return }
             mouth = nil; paint()

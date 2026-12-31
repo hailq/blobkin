@@ -33,9 +33,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(pressed)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.imagePosition = .imageLeading
-        store.onChange = { [weak self] in guard let self else { return }; store.gym.look(store); store.free.look(store); store.album.look(store); updateIcon(); pet.update() }
+        store.onChange = { [weak self] in guard let self else { return }; store.gym.look(store); store.free.look(store); store.album.look(store); store.tricks.look(store); updateIcon(); pet.update() }
         store.free.onChange = { [weak self] in self?.store.objectWillChange.send(); self?.store.onChange() }
         store.gym.onChange = { [weak self] in self?.store.objectWillChange.send(); self?.store.onChange() }
+        store.tricks.onShow = { [weak self] in self?.pet.perform($0) }
+        store.tricks.onChange = { [weak self] in DispatchQueue.main.async { self?.pet.update() } }
         // Not at once: Pip finishes its sentence first.
         store.album.onChange = { [weak self] in DispatchQueue.main.async { self?.pet.update() } }
         pet.doorway = { [weak self] in self?.panel?.frame }
@@ -127,13 +129,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Shakes a pointer over the pet and uses its menu, like shake/shake/click.
             for step in (option("--shoo") ?? "").split(separator: "/") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
-                    guard let b = pet.body else { print("no pet"); return }
+                    guard let b = pet.body else { print("\(step): no pet"); return }
                     let f = b.frame, mid = CGPoint(x: f.minX + 72, y: f.minY + 55), t = Date()
                     switch step {
                     case "shake": for i in 0..<24 { pet.aim(CGPoint(x: mid.x + 45 * sin(Double(i) * 0.9), y: mid.y), now: t + Double(i) * 0.03) }
                     case "slow": for i in 0..<24 { pet.aim(CGPoint(x: mid.x + 45 * sin(Double(i) * 0.9), y: mid.y), now: t + Double(i) * 0.4) }
                     case "beside": for i in 0..<24 { pet.aim(CGPoint(x: mid.x + 160 + 30 * sin(Double(i) * 0.9), y: mid.y), now: t + Double(i) * 0.03) }
                     case "over": pet.moveOver()
+                    case let t where t.hasPrefix("try-"): Trick(rawValue: String(t.dropFirst(4))).map(pet.perform)
+                    case "wait": break
+                    case "box": if let w = pet.boxPanel { for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { NSEvent.mouseEvent(with: t, location: CGPoint(x: 30, y: 30), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map(w.sendEvent) } } else { print("no box") }
                     case "tuck": pet.tuck()
                     case "away": Pet.pretendIdle = 600; pet.update()
                     case "busy": store.pretend(Demo.busy())
@@ -198,7 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             click("--then")
             DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.5) { [self] in
                 if let i = pet.portrait { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: "-pet.png"))) }
-                for (window, name) in [(panel, ""), (pet.bubble, "-bubble"), (pet.treat?.panel, "-treat")] as [(NSPanel?, String)] {
+                for (window, name) in [(panel, ""), (pet.bubble, "-bubble"), (pet.treat?.panel, "-treat"), (pet.boxPanel, "-box")] as [(NSPanel?, String)] {
                     guard let v = window?.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
                     v.cacheDisplay(in: v.bounds, to: r)
                     try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: name + ".png")))
@@ -239,6 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let m = NSMenu()
         m.addItem(withTitle: "Open Blobkin", action: #selector(openFromMenu), keyEquivalent: "").target = self
         store.focus.addItems(to: m)
+        m.addItem(withTitle: "What Can You Do?", action: #selector(openBook), keyEquivalent: "").target = self
         m.addItem(.separator())
         store.addHelperItem(to: m)
         store.updates.addItem(to: m)
@@ -246,6 +252,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return m
     }
     @objc private func openFromMenu() { closedAt = .distantPast; if panel == nil { toggle() } }
+
+    @objc private func openBook() { closedAt = .distantPast; flip(beside: nil, on: .tricks) }
 
     @objc private func toggle() { flip(beside: nil) }
 

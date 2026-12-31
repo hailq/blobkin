@@ -682,6 +682,16 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertNil(old.here); XCTAssertEqual(try JSONDecoder().decode(City.self, from: JSONEncoder().encode(hanoi)), hanoi)
     }
 
+    func testTricks() {
+        XCTAssertEqual(Trick.new(since: "0.15", now: "0.16"), [.watch, .weather, .far])
+        XCTAssertEqual(Trick.new(since: "0.9", now: "0.20-preview"), [.watch, .weather, .far], "0.9 is older than 0.16")
+        XCTAssertEqual(Trick.new(since: "0.16", now: "0.17"), []); XCTAssertEqual(Trick.new(since: "0.20-preview", now: "0.16"), [])
+        XCTAssertEqual(Trick.new(since: "0.8", now: "0.15"), [], "not here yet")
+        XCTAssertTrue(Trick.newer("1.0", than: "0.99")); XCTAssertFalse(Trick.newer("0.16", than: "0.16.0")); XCTAssertTrue(Trick.newer("0.16.1", than: "0.16"))
+        // Room for them in the book and in the bubble.
+        for t in Trick.allCases { XCTAssertLessThanOrEqual(t.title.count, 11); XCTAssertLessThanOrEqual(t.text.count, 90); XCTAssertLessThanOrEqual(t.line.count, 80) }
+    }
+
     func testFaraway() throws {
         let folder = home.appendingPathComponent("records/a/b"), e = engine()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

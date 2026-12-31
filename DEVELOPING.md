@@ -15,6 +15,7 @@ How to build it, try every mood, and make a release. What Blobkin does is in the
     swift run Blobkin --demo wave -pet YES --selfie pet.png --boop 75,105/75,25/75,55,2   # click the pet's head and tummy, double-click its face, and print what it says
     swift run Blobkin --demo happy --first-run -welcome 5 --here ok   # pretend macOS tells the place: ok, no, lost, slow
     swift run Blobkin --demo happy --long -pet YES --selfie pet.png --shoo long   # a task that takes long; also silent, many
+    swift run Blobkin --demo happy --present -welcome 9 -pet YES --selfie pet.png --shoo wait/box   # the present after an update; try-edge shows a trick, --tricks boop,shake are known
     swift run Blobkin --demo happy --every-row --look light --selfie settings.png --click 290,20   # Settings with every row; --look dark, --helper on, off or other, --updates on or off
     swift run Blobkin --dump          # what Blobkin sees, as JSON
 
@@ -30,6 +31,10 @@ How to build it, try every mood, and make a release. What Blobkin does is in the
 Open-Meteo is free for non-commercial use only. A paid version of Blobkin would need their paid plan.
 
 `Sources/BlobkinCore` reads the data and adds or removes the helper. `Sources/BlobkinNotes` and `Sources/blobkin-helper` are the helper itself. `Sources/Blobkin` is the drawing, the window and the menu bar.
+
+## Tricks
+
+Everything Pip can do is a case in `Sources/BlobkinCore/Tricks.swift`. A new feature gets one there, with the version it comes with in `since`: after that update Pip brings it as a present, up to three at a time. Give it a picture in `Sources/Blobkin/Tricks.swift`.
 
 ## The moving picture
 

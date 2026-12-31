@@ -8,6 +8,7 @@ enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let focus = "focus", askedNotify = "askedNotify", helperNo = "helperNo", helperNoAt = "helperNoAt", wantsUpdates = "wantsUpdates", updatesDecided = "updatesDecided"
     static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", askedPlace = "askedPlace", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", muted = "muted", hinted = "hinted", longTasks = "longTasks", album = "album", friendsMet = "friendsMet"
+    static let tricks = "tricks", present = "present", presentOffered = "presentOffered", version = "version"
     /// `drags` once someone knows how to shoo Pip.
     static let knowsShaking = 9
     /// The step of the first run, past the last one when it is over.
@@ -27,7 +28,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     @Published var notificationsBlocked = false
     var onChange: () -> Void = {}
 
-    let sky: Sky, focus: Focus, updates: Updates, gym: Gym, album: Album, free: FreeTime
+    let sky: Sky, focus: Focus, updates: Updates, gym: Gym, album: Album, free: FreeTime, tricks: Tricks
     /// Projects someone does not want to hear about.
     @Published private(set) var muted: [String]
     private var runs = LongRuns(), pretended = 0.0
@@ -57,6 +58,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         gym = Gym(keep: demo == nil)
         album = Album(keep: demo == nil, some: stickers)
         free = FreeTime()
+        tricks = Tricks(keep: demo == nil)
         muted = option("--muted").map { [$0] } ?? (demo == nil ? UserDefaults.standard.stringArray(forKey: Key.muted) ?? [] : [])
         super.init()
         snapshot = demo

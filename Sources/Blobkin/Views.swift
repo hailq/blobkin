@@ -36,7 +36,11 @@ func refill(_ t: Millis, now: Millis) -> String {
     t - now < 20 * hour ? clock(t) : Date(timeIntervalSince1970: t / 1000).formatted(.dateTime.weekday(.abbreviated).hour().minute())
 }
 
-enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", outfits = "Outfits", stickers = "Stickers", settings = "Settings" }
+enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", outfits = "Outfits", stickers = "Stickers", settings = "Settings"
+    /// Without a tab: they open from the book in the corner, the menus and the box.
+    case tricks = "Tricks", present = "Present"
+    static let tabs: [Page] = [.home, .tokens, .outfits, .stickers, .settings]
+}
 
 struct BlobkinWindow: View {
     @ObservedObject var store: Store
@@ -55,14 +59,16 @@ struct BlobkinWindow: View {
 
     private var pages: some View {
         VStack(spacing: 0) {
-            Header(store: store, sky: store.sky, still: still)
+            Header(store: store, sky: store.sky, tricks: store.tricks, page: $page, still: still)
             Group {
                 switch page {
-                case .home: Home(store: store, sky: store.sky)
+                case .home: Home(store: store, sky: store.sky, tricks: store.tricks, page: $page)
                 case .tokens: Tokens(store: store)
                 case .outfits: Outfits(store: store)
                 case .stickers: AlbumPage(store: store, album: store.album, still: still)
                 case .settings: Settings(store: store, sky: store.sky)
+                case .tricks: TricksPage(store: store, tricks: store.tricks, page: $page)
+                case .present: PresentPage(store: store, page: $page)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -76,7 +82,7 @@ struct Tabs: View {
     @Binding var page: Page
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(Page.allCases, id: \.self) { p in
+            ForEach(Page.tabs, id: \.self) { p in
                 let new = p == .stickers && page != p ? album.stickers.new.count : 0
                 Button { page = p } label: {
                     Text(p.rawValue).font(.pip(13, page == p ? .semibold : .medium)).lineLimit(1).fixedSize().frame(maxWidth: .infinity, minHeight: 32)
@@ -95,6 +101,8 @@ struct Tabs: View {
 struct Header: View {
     @ObservedObject var store: Store
     @ObservedObject var sky: Sky
+    @ObservedObject var tricks: Tricks
+    @Binding var page: Page
     var still: Bool
     @AppStorage(Key.quiet) private var quiet = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -167,6 +175,10 @@ struct Header: View {
                 .padding(.top, 2)
             }
             .padding(.trailing, 14)
+            Button { page = page == .tricks ? .home : .tricks } label: {
+                Image(systemName: "book.closed.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(page == .tricks ? Look.onHot : Look.ink).frame(width: 26, height: 26).background(page == .tricks ? Look.hot : Look.card, in: Circle()).contentShape(Circle())
+            }
+            .buttonStyle(.plain).help("What can you do?").accessibilityLabel("What can Pip do?").padding(8)
             if let w = sky.now, let city = sky.city {
                 HStack(spacing: 4) {
                     Image(systemName: w.symbol).accessibilityHidden(true)
@@ -185,17 +197,31 @@ struct Header: View {
 struct Home: View {
     @ObservedObject var store: Store
     @ObservedObject var sky: Sky
+    @ObservedObject var tricks: Tricks
+    @Binding var page: Page
     @AppStorage(Key.notify) private var notify = false
     @AppStorage(Key.askedNotify) private var asked = false
     @AppStorage(Key.askedPet) private var askedPet = false
     @AppStorage(Key.pet) private var pet = false
 
     var body: some View {
-        page.onAppear { sky.lookOnce() } // for people who had their first run before it could
+        content.onAppear { sky.lookOnce() } // for people who had their first run before it could
     }
-    private var page: some View {
+    private var content: some View {
         ScrollView {
             VStack(spacing: 8) {
+                if !tricks.present.isEmpty {
+                    HStack(spacing: 10) {
+                        Canvas { g, s in Box.draw(Pen(g), CGRect(origin: .zero, size: s)) }.frame(width: 38, height: 38).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("I brought you something").font(.pip(14, .semibold))
+                            Text("It came with the update.").font(.pip(12))
+                        }
+                        Spacer(minLength: 0)
+                        Pill("Open it", hot: true) { page = .present }
+                    }
+                    .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 7).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
+                }
                 if let w = sky.now, let c = sky.city { SkyCard(city: c, weather: w) }
                 if store.focus.timer != nil {
                     HStack {

@@ -4,22 +4,25 @@ import SwiftUI
 /// A cookie on the desktop. Drag it to Pip's mouth, or just click it.
 @MainActor
 final class Treat: NSObject {
-    static let size = CGSize(width: 48, height: 48)
+    static let size = CGSize(width: 48, height: 48), boxed = CGSize(width: 68, height: 68)
+    /// The present after an update instead of a cookie.
+    let box: Bool
+    private var size: CGSize { box ? Self.boxed : Self.size }
     let panel: NSPanel
     /// Where its middle is while someone drags it, and where it was let go.
     var onDrag: (CGPoint) -> Void = { _ in }, onDrop: (CGPoint) -> Void = { _ in }, onClick: () -> Void = {}
 
-    init(at middle: CGPoint, panel: NSPanel) {
-        self.panel = panel
+    init(at middle: CGPoint, panel: NSPanel, box: Bool = false) {
+        self.panel = panel; self.box = box
         super.init()
-        let v = TreatView(frame: CGRect(origin: .zero, size: Self.size))
+        let v = TreatView(frame: CGRect(origin: .zero, size: size))
         v.treat = self
         panel.contentView = v
         move(to: middle)
         panel.orderFrontRegardless()
     }
     var middle: CGPoint { CGPoint(x: panel.frame.midX, y: panel.frame.midY) }
-    func move(to p: CGPoint) { panel.setFrame(CGRect(x: p.x - Self.size.width / 2, y: p.y - Self.size.height / 2, width: Self.size.width, height: Self.size.height), display: true) }
+    func move(to p: CGPoint) { panel.setFrame(CGRect(x: p.x - size.width / 2, y: p.y - size.height / 2, width: size.width, height: size.height), display: true) }
     /// Rolls over to `p` by itself.
     func fly(to p: CGPoint, _ done: @escaping @MainActor () -> Void) {
         NSAnimationContext.runAnimationGroup({ c in
@@ -31,7 +34,7 @@ final class Treat: NSObject {
 }
 
 private final class TreatView: NSView {
-    weak var treat: Treat?
+    weak var treat: Treat? { didSet { if treat?.box == true { setAccessibilityLabel("Present from Pip"); toolTip = "Click me" } } }
     private var grab: CGPoint?, start = CGPoint.zero, dragging = false
 
     override init(frame: NSRect) {
@@ -45,6 +48,11 @@ private final class TreatView: NSView {
     override func draw(_ dirty: NSRect) {
         guard let g = NSGraphicsContext.current?.cgContext else { return }
         let pen = Pen(g)
+        if treat?.box == true {
+            pen.fill(Path(ellipseIn: CGRect(x: 8, y: 58, width: 52, height: 7)), with: .color(Color(0x43203f).opacity(0.18)))
+            Box.draw(pen, CGRect(x: 5, y: 3, width: 58, height: 58))
+            return
+        }
         pen.fill(Path(ellipseIn: CGRect(x: 9, y: 39, width: 30, height: 5)), with: .color(Color(0x43203f).opacity(0.18)))
         Cookie.draw(pen, CGRect(x: 7, y: 6, width: 34, height: 34), part: 1)
     }

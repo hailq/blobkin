@@ -14,6 +14,8 @@ public struct Session: Codable, Identifiable, Equatable, Sendable {
     public var id: String, provider: Provider, project: String, state: State, detail: String
     public var since: Millis, last: Millis
     public var place: Place?
+    /// Runs on another computer.
+    public var away = false
     /// Stopped because a limit is used up. Waiting helps, the user cannot.
     public var limitReached = false
     /// How long the work took, for a finished session. Nil when the start was not seen.

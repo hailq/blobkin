@@ -33,7 +33,7 @@ final class Faraway {
         guard edge > 0 else { return nil }
         var s = Session(id: id, provider: .claude, project: d.text("cwd").map(projectName) ?? "Unknown", state: working ? .working : .finished,
                         detail: working ? "Working on another computer" : "Finished", since: edge, last: max(edge, d.number("lastActivityAt")), place: .claudeApp)
-        s.title = d.text("title")
+        s.title = d.text("title"); s.away = true
         if working { s.began = edge }
         // Only known when Blobkin saw it work.
         else if let before { s.took = before.state == .working ? edge - before.since : before.since == edge ? before.took : nil }
