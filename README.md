@@ -24,7 +24,7 @@ Free and open source, for macOS 12 or newer, on Apple silicon and Intel
 - **It gets out of the way.** Shake the pointer over Pip and it hops aside. Drag it to the edge of the screen, and it only peeks out.
 - **Nothing about your sessions leaves your Mac.** No account, no server, no tracking. The app is native and signed, and the download is about 4 MB.
 
-![Blobkin as a blob, a cat and a robot, in sun, rain and snow](docs/blobkin.png)
+![Blobkin as a blob with a question, a cat lifting weights in the rain, and a robot in the snow](docs/blobkin.png)
 
 ## Install
 
@@ -32,7 +32,7 @@ Free and open source, for macOS 12 or newer, on Apple silicon and Intel
 2. Open it and drag Blobkin into Applications.
 3. Start Blobkin and look for the blob in the menu bar.
 
-It is signed and checked by Apple. If you allow it, Blobkin tells you when there is a new version.
+It is signed and checked by Apple. Unless you switch it off, Blobkin tells you when there is a new version.
 
 To remove it, first right-click its menu bar icon and choose "Remove Claude Helper…", then delete the app.
 
@@ -46,6 +46,7 @@ To remove it, first right-click its menu bar icon and choose "Remove Claude Help
 - Outfits: blob, cat or robot, five colors, a name, and hats that arrive with the days you spend together, never with tokens.
 - Weather and air quality where you are, if you let macOS tell Pip, or for a city you type. The scenery follows the real numbers: clouds make it gray, damp air misty, heat orange, frost pale, dirty air brownish, and the wind pushes clouds, rain and leaves. Pip dresses to match: umbrella, scarf, sunglasses, or a mask when the air is unhealthy (US index above 150).
 - Long tasks: when one runs for more than 10 minutes, Pip looks at its watch and tells you, and again after half an hour and every hour. It also asks if you want to look when a task has been silent for 10 minutes. Time asleep or waiting for you doesn't count. Choose 10, 20 or 30 minutes, or switch it off, in Settings.
+- Sessions on another computer: when the Claude app runs one over SSH, Pip lists it, tells you when it takes long and when it is finished. It can’t hear questions from there.
 - Desktop pet, if you let it out: drag it, or right-click for its menu. It tells you when a session needs you or is finished, how long that took, and takes you to that very session in the Claude and Codex apps. After a break it sums up what happened.
   - Click it, and it tells the most useful thing right now: a question, something finished, few cookies left, who is busy, or the weather. Keep clicking for the rest.
   - Double-click it to open the window next to it.
@@ -63,13 +64,11 @@ To remove it, first right-click its menu bar icon and choose "Remove Claude Help
 - It can send a notification when a session needs you.
 - The first time, Pip says hello: a name and a color, then the Claude helper, notifications and opening at login. Nothing is on until you click it, except the switch for updates: it starts on, and counts once you click "Let’s go".
 
-- Sessions on another computer: when the Claude app runs one over SSH, Pip lists it, tells you when it takes long and when it is finished. It can’t hear questions from there.
-
 </details>
 
 ## What it reads, and what it doesn't
 
-Blobkin works with files on this Mac. It has no account and no server. It goes online for two things, and only after you say so.
+Blobkin works with files on this Mac. It has no account and no server. It goes online for two things: updates, which start switched on and can be switched off, and weather, only if you want it.
 
 - **Weather and air quality**, once you allow your location or pick a city. macOS asks you first, and you can say no.
   - With your location: Apple turns it into the name of the place (rounded to about 1 km), and [Open-Meteo](https://open-meteo.com) gets it rounded to about 10 km. It is looked up again every few hours, in case your Mac travels, and only the last place is kept, on this Mac.
@@ -87,7 +86,7 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
 - It adds hooks and a status line to `~/.claude/settings.json`. Everything else in that file stays as it is, in the same order. If Blobkin cannot read the file it changes nothing.
 - A status line you already have keeps working and looks the same.
 - It notes the time, session id, project folder name, event, tool name and plan limits in `~/Library/Application Support/Blobkin`. Never prompts, commands, answers or full paths. Notes are cleared after a few days, limits after three weeks.
-- It is a separate copy, so Claude Code is not affected when Blobkin is moved or deleted. Switch it off before deleting Blobkin to remove everything.
+- It is a separate copy, so Claude Code is not affected when Blobkin is moved or deleted. To remove everything, choose "Remove Claude Helper…" before you delete Blobkin.
 - Claude's limits need a session in the terminal now and then. The desktop app does not report them, so Blobkin estimates from your tokens in between.
 
 </details>

@@ -26,6 +26,6 @@ For anything bigger than a small fix, open an issue first, so nobody works for n
 ## What Blobkin stays
 
 - **Tokens never earn anything.** Rewards come from moments, long sessions and days together. No streaks, no guilt.
-- **Nothing about your sessions leaves the Mac.** It goes online only for weather and updates, and only when the person asked for it.
-- **It never gets in the way of Claude Code or Codex.** The helper always exits cleanly and can be taken out with one switch.
+- **Nothing about your sessions leaves the Mac.** It goes online only for updates, which can be switched off, and for weather, if the person wants it.
+- **It never gets in the way of Claude Code or Codex.** The helper always exits cleanly and can be taken out from the menu.
 - It runs on macOS 12.

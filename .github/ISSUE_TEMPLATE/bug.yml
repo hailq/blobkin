@@ -17,7 +17,7 @@ body:
     attributes:
       label: Blobkin version
       description: Finder, Applications, select Blobkin, then File and Get Info.
-      placeholder: "0.15"
+      placeholder: "0.16.1"
     validations:
       required: true
   - type: input

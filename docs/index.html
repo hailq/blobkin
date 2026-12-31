@@ -68,6 +68,10 @@ section{padding:clamp(64px,9vw,112px) 0}
 .row figcaption{margin-top:16px;color:var(--soft);font-size:1rem;line-height:1.45}
 .row figcaption b{color:var(--ink);display:block;font-size:1.1rem}
 
+.film{width:100%;height:auto;display:block;margin-top:36px;border-radius:28px}
+.can{list-style:none;padding:0;margin-top:44px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px 28px}
+.can p{color:var(--soft);font-size:1rem;line-height:1.45;margin-top:4px}
+
 .play{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
 .scene{position:relative;overflow:hidden;border-radius:36px;aspect-ratio:1/.86;isolation:isolate;transition:background-color .5s}
 .scene>svg.land{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
@@ -97,13 +101,15 @@ footer p{max-width:44em}
   .hero .wrap{grid-template-columns:1fr;padding:104px 0 28px;gap:36px;min-height:0}
   .stage button{width:min(290px,72vw)}
   .hero .sun{width:72px;height:72px;top:84px;right:-12px}
-  .faces{grid-template-columns:1fr 1fr}
+  .faces,.can{grid-template-columns:1fr 1fr}
   .play,.quiet .wrap,.install .wrap{grid-template-columns:1fr;gap:32px}
   .row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-20px;padding-inline:20px;scroll-padding:20px;gap:18px}
   .row figure{flex:0 0 min(300px,80vw);scroll-snap-align:start}
 }
 @media (max-width:620px){
   body{font-size:17px}
+  .can{grid-template-columns:1fr;gap:22px}
+  .film{margin-top:28px;border-radius:14px}
   .faces{grid-template-columns:1fr;gap:20px}.faces li{grid-template-columns:92px 1fr}
   .top nav a:first-child{display:none}
 }
@@ -144,7 +150,7 @@ footer p{max-width:44em}
   <div class="wrap">
     <div>
       <h1>The little blob that watches your AI work</h1>
-      <p class="lead">Blobkin lives in your Mac’s menu bar. It waves when Claude Code or Codex needs you, cheers when they finish, and shows your limits as cookies.</p>
+      <p class="lead">Blobkin lives in your Mac’s menu bar and, if you like, on your desktop. It waves when Claude Code or Codex needs you, cheers when they finish, and shows your limits as cookies.</p>
       <a class="get" href="https://github.com/hailq/blobkin/releases/download/v0.16.1/Blobkin-0.16.1.dmg">Download for Mac</a>
       <p class="fine">Free and open source. Version 0.16.1, for macOS 12 or newer.</p>
       <p class="fine"><a href="https://github.com/hailq/blobkin">Star Blobkin on GitHub</a> if Pip makes you smile.</p>
@@ -169,13 +175,30 @@ footer p{max-width:44em}
   </ul>
 </div></section>
 
+<section style="padding-top:0"><div class="wrap">
+  <h2>Let Pip out on your desktop</h2>
+  <p class="intro">It works out while your AI works, and tells you when a session needs you or is finished.</p>
+  <picture>
+    <source media="(prefers-reduced-motion:reduce)" srcset="pip-still.webp">
+    <img class="film" src="pip.webp" width="1440" height="672" loading="lazy" alt="Pip next to a coding session. It lifts weights while files are edited, runs on a treadmill while commands run, rides a bike during a search, waves when there is a question, and cheers when it is done.">
+  </picture>
+  <ul class="can">
+    <li><h3>Workouts</h3><p>Weights for editing, a treadmill for commands, a bike for searching. Long sessions make Pip stronger.</p></li>
+    <li><h3>Long tasks</h3><p>When something takes more than 10 minutes, Pip looks at its watch and tells you.</p></li>
+    <li><h3>Never in the way</h3><p>Shake the pointer over Pip, and it hops aside. Drag it to the edge of the screen, and it only peeks out.</p></li>
+    <li><h3>Focus timer</h3><p>Pick 15, 25 or 50 minutes. Until then, only questions get through.</p></li>
+    <li><h3>Sticker album</h3><p>32 stickers for moments together, from the first boop to a day off.</p></li>
+    <li><h3>Book of tricks</h3><p>Everything Pip can do, with a “Show me” button for each trick.</p></li>
+  </ul>
+</div></section>
+
 <section class="windows"><div class="wrap">
   <h2>Click Pip for the rest</h2>
   <p class="intro">Every session, both limits and this week’s tokens, in one small window.</p>
   <div class="row">
-    <figure><img src="home.webp" width="680" height="1120" loading="lazy" alt="Blobkin’s window: sunny weather, a session called storefront that wants to run a command, and cookies for Claude and Codex"><figcaption><b>Questions come first</b>“Show me” brings the right app to the front.</figcaption></figure>
-    <figure><img src="rain.webp" width="680" height="1120" loading="lazy" alt="The same window in the rain, with a yellow cat holding an umbrella while two sessions work"><figcaption><b>Limits you can count</b>Ten cookies are your 5-hour limit. The bar below is your week.</figcaption></figure>
-    <figure><img src="outfits.webp" width="680" height="1120" loading="lazy" alt="The Outfits page with a blue robot, colors, and hats"><figcaption><b>Hats for good friends</b>New ones arrive with the days you spend together, never with tokens.</figcaption></figure>
+    <figure><img src="home.webp" width="680" height="1120" loading="lazy" alt="Blobkin’s window: sunny weather, a session called storefront that wants to run a command, and cookies for Claude and Codex"><figcaption><b>Questions come first</b>“Show me” takes you to that session in the Claude or Codex app.</figcaption></figure>
+    <figure><img src="rain.webp" width="680" height="1120" loading="lazy" alt="The same window in the rain, with a yellow cat lifting weights while two sessions work"><figcaption><b>Limits you can count</b>Ten cookies are your 5-hour limit. The bar below is your week.</figcaption></figure>
+    <figure><img src="outfits.webp" width="680" height="1120" loading="lazy" alt="The Outfits page with a blue robot, five colors, and four builds from soft to mighty"><figcaption><b>Make Pip yours</b>Blob, cat or robot, five colors, and hats that come with the days you spend together. Tokens never earn anything.</figcaption></figure>
   </div>
 </div></section>
 
@@ -195,7 +218,7 @@ footer p{max-width:44em}
   <h2>What it reads, and what it doesn’t</h2>
   <ul class="facts">
     <li><h3>Your sessions stay on your Mac</h3><p>Blobkin reads the files Claude Code and Codex already keep there. It has no account, no server and no tracking.</p></li>
-    <li><h3>It goes online only if you say so</h3><p>For weather, <a href="https://open-meteo.com">Open-Meteo</a> gets your rough position if macOS may share it, or a city you type. Updates start switched on in the welcome, and you can switch them off there: Blobkin asks GitHub for the newest version and sends nothing about you.</p></li>
+    <li><h3>It goes online for two things</h3><p><b>Updates:</b> once a day Blobkin asks GitHub for the newest version and sends nothing about you. This starts switched on, and you can switch it off in the welcome or in Settings. <b>Weather:</b> only if you want it. <a href="https://open-meteo.com">Open-Meteo</a> gets your rough position if you let macOS share it, or a city you type.</p></li>
     <li><h3>It asks before it adds its Claude helper</h3><p>To hear questions and see Claude’s limits, Blobkin asks to add a few lines to Claude Code’s settings. It never notes what you or Claude write, and its menu takes it out again.</p></li>
   </ul>
 </div></section>

@@ -26,7 +26,7 @@ How to build it, try every mood, and make a release. What Blobkin does is in the
 | Sessions, tokens | `~/.claude/projects` and `~/.codex/sessions`, last three weeks |
 | Sessions on another computer (SSH) | the Claude app's records in `~/Library/Application Support/Claude/claude-code-sessions`. Not documented by Anthropic, so they may change |
 | Codex limits | the same Codex files |
-| Questions and Claude limits | `~/Library/Application Support/Blobkin` (Blobkin's helper), or `~/.ai-cockpit` on a Mac with AI Cockpit |
+| Questions and Claude limits | `~/Library/Application Support/Blobkin` (Blobkin's helper) |
 
 Open-Meteo is free for non-commercial use only. A paid version of Blobkin would need their paid plan.
 
@@ -42,7 +42,7 @@ Everything Pip can do is a case in `Sources/BlobkinCore/Tricks.swift`. A new fea
 
 ## Website
 
-The website is one page, `docs/index.html`, made for GitHub Pages. It has no build step and no trackers, and loads nothing from other sites. After a release, update the version in its two download links and in the line under the download button.
+The website is one page, `docs/index.html`, made for GitHub Pages. It has no build step and no trackers, and loads nothing from other sites. `scripts/screens.sh` takes its pictures of the window again, and the ones for the README and link previews. After a release, update the version in its two download links and in the line under the download button.
 
 ## Updates
 
