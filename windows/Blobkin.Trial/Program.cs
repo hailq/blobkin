@@ -374,8 +374,11 @@ JsonNode Read(string path) => path.Split('/').Aggregate(JsonNode.Parse(File.Read
     // Starts whatever Claude Code would start.
     void Start(string program, string[] arguments, JsonObject input)
     {
-        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true })!;
-        p.StandardInput.Write(input.ToJsonString()); p.StandardInput.Close(); p.WaitForExit();
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        p.StandardInput.Write(input.ToJsonString()); p.StandardInput.Close();
+        var (text, errors) = (p.StandardOutput.ReadToEndAsync(), p.StandardError.ReadToEndAsync());
+        p.WaitForExit();
+        if (p.ExitCode != 0) Check($"{program} {string.Join(' ', arguments)} works", false, $"{p.ExitCode} {text.Result} {errors.Result}");
     }
     void Event(string e, string tool = "") => Start((string)Read($"hooks/{e}/0/hooks/0/command")!, ["hook"], new JsonObject { ["hook_event_name"] = e, ["session_id"] = "s1", ["cwd"] = "/work/shop", ["tool_name"] = tool });
     async Task<double> Until(string what, Func<bool> ok, double seconds)
@@ -407,7 +410,7 @@ JsonNode Read(string path) => path.Split('/').Aggregate(JsonNode.Parse(File.Read
     await Press(app.Window, "Settings"); Check("it waits for Claude", Has(app.Window, "Claude’s next message wakes it up")); await Picture(app.Window, "helper-ready");
     Event("UserPromptSubmit");
     await Until("the switch says that it hears", () => Has(app.Window, "Hears questions and sees Claude’s limits"), 8); await Picture(app.Window, "settings-helper");
-    Start("bash", ["-c", (string)Read("statusLine/command")!], new JsonObject { ["session_id"] = "s1", ["rate_limits"] = new JsonObject { ["five_hour"] = new JsonObject { ["used_percentage"] = 42, ["resets_at"] = 4000000000 } } });
+    Start(Environment.GetEnvironmentVariable("BLOBKIN_BASH") ?? "bash", ["-c", (string)Read("statusLine/command")!], new JsonObject { ["session_id"] = "s1", ["rate_limits"] = new JsonObject { ["five_hour"] = new JsonObject { ["used_percentage"] = 42, ["resets_at"] = 4000000000 } } });
     await Until("Claude's cookies arrive", () => s.Desk.Snapshot?.Limits is [{ Used: 42 }, ..], 8);
     app.Close();
     await Until("then changes show quickly", () => s.Visible is [{ Project: "shop", State: State.Working }], 8);

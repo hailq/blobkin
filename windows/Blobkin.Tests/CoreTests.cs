@@ -70,6 +70,7 @@ sealed partial class CoreTests : IDisposable
         ("the helper refuses what it does not understand", t => t.HelperRefuses()),
         ("the helper follows links and new files", t => t.HelperFollowsLinks()),
         ("the helper writes only names and states", t => t.HelperWritesOnlyNames()),
+        ("the status line works in every shell", t => t.StatusLineInEveryShell()),
         ("the helper leaves AI Cockpit alone", t => t.HelperAndCockpit()),
         ("the helper gets a new version, also while it runs", t => t.HelperUpdates()),
         ("status line and old notes", t => t.StatusLineAndOldNotes()),
@@ -529,20 +530,29 @@ sealed partial class CoreTests : IDisposable
     JsonNode Read(string path) => path.Split('/').Aggregate(JsonNode.Parse(File.ReadAllText(ClaudeSettings))!, (n, k) => (int.TryParse(k, out var i) ? n[i] : n[k])!);
     string Line => (string)Read("statusLine/command")!;
 
-    static (int, string) Run(string program, string[] arguments, string input)
+    /// <summary>Only Git Bash will do: a plain "bash" can be the one for Linux on Windows. check.sh names it.</summary>
+    static string Bash => Environment.GetEnvironmentVariable("BLOBKIN_BASH") is { Length: > 0 } p ? p : OperatingSystem.IsWindows() ? throw new Failure("BLOBKIN_BASH does not name Git Bash. Use check.sh") : "bash";
+
+    static (int, string) Run(string program, string[] arguments, string input, string? me = null)
     {
         var how = new System.Diagnostics.ProcessStartInfo(program, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8 };
         how.Environment.Remove("CLAUDE_PROJECT_DIR");
+        how.Environment.Remove("PSModulePath"); // each PowerShell finds its own
+        if (me is not null)
+        {
+            // What "~" stands for, in Git Bash and in every PowerShell.
+            how.Environment["HOME"] = how.Environment["USERPROFILE"] = me;
+            if (OperatingSystem.IsWindows()) { how.Environment["HOMEDRIVE"] = me[..2]; how.Environment["HOMEPATH"] = me[2..]; }
+        }
         using var p = System.Diagnostics.Process.Start(how)!;
         try { p.StandardInput.Write(input); p.StandardInput.Close(); } catch (IOException) { }
-        var errors = p.StandardError.ReadToEndAsync();
-        var text = p.StandardOutput.ReadToEnd();
-        p.WaitForExit();
-        return (p.ExitCode, text + errors.Result);
+        var (text, errors) = (p.StandardOutput.ReadToEndAsync(), p.StandardError.ReadToEndAsync());
+        if (!p.WaitForExit(60_000)) { p.Kill(true); throw new Failure($"{program} {string.Join(' ', arguments)} never ends"); }
+        return (p.ExitCode, text.Result + errors.Result);
     }
     /// <summary>The way Claude Code starts a hook with "args": no shell.</summary>
     (int, string) Hook(string name, string input) => Run((string)Read($"hooks/{name}/0/hooks/0/command")!, [.. Read($"hooks/{name}/0/hooks/0/args").AsArray().Select(a => (string)a!)], input);
-    static (int, string) Shell(string line, string input) => Run("bash", ["-c", line], input);
+    (int, string) Shell(string line, string input) => Run(Bash, ["-c", line], input, home);
 
     void HelperLeavesNoTrace()
     {
@@ -643,7 +653,7 @@ sealed partial class CoreTests : IDisposable
 
         const string line = """{"session_id":"s9","cwd":"/x/käse 🍪","model":{"display_name":"Opus"},"cost":{"total_api_duration_ms":5},"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":4000000000}}}""";
         var (code, text) = Shell(Line, line);
-        Check.Same(code, 0);
+        if (code != 0) throw new Failure($"{Bash} -c {Line} ended with {code}: {text}");
         Check.Yes(text.All(c => c < 128));
         Check.Same((string)JsonNode.Parse(text)!["cwd"]!, "/x/käse🍪"); // their own line gets the same input
         Check.Same(e.Collect().Limits.First().Used, 42);
@@ -663,6 +673,45 @@ sealed partial class CoreTests : IDisposable
         Check.Same(Shell(Line, line), (0, "Opus | 5h 42%\n"));
         Helper().Remove();
         Check.Same(File.ReadAllText(ClaudeSettings).Contains("statusLine"), false);
+    }
+
+    /// <summary>A status line of someone's own goes on working and Blobkin gets the limits, whichever shell Claude Code uses, also with a space in the person's name.</summary>
+    void StatusLineInEveryShell()
+    {
+        const string input = """{"session_id":"s9","cwd":"/x/käse 🍪","model":{"display_name":"Opus"},"cost":{"total_api_duration_ms":5},"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":4000000000}}}""";
+        var me = Path.Combine(home, "Jo Ann");
+        var script = Names.Slashes(Path.Combine(me, "line.ps1"));
+        Directory.CreateDirectory(me);
+        File.WriteAllText(script, "$i = [Console]::In.ReadToEnd() | ConvertFrom-Json\n'mine: ' + $i.model.display_name + ' ' + $i.cwd.Length\n");
+        var places = new Places(k => k == "CLAUDE_CONFIG_DIR" ? At("claude") : k == "COCKPIT_HOME" ? At("helper") : k == "BLOBKIN_HOME" ? Path.Combine(me, "AppData", "Local", "Blobkin") : null, me);
+        var status = Path.Combine(places.Own, "status");
+
+        void Try(string shell, string[] how, string mine, string want)
+        {
+            foreach (var shared in new[] { true, false })
+            {
+                File.WriteAllText(ClaudeSettings, shared ? new JsonObject { ["statusLine"] = new JsonObject { ["type"] = "command", ["command"] = mine } }.ToJsonString() : "{}");
+                var helper = new Helper(places, me);
+                helper.Add(Built);
+                Check.Yes(Line.StartsWith("~/AppData/Local/Blobkin/bin/blobkin-helper"));
+                var (code, text) = Run(shell, [.. how, Line], input, me);
+                var saved = Directory.GetFiles(status) is [var one] ? File.ReadAllText(one) : "nothing";
+                if (code != 0 || text.Trim() != (shared ? want : "Opus | 5h 42%") || !saved.Contains("42")) throw new Failure($"{shell} {string.Join(' ', how)} {Line}\n        ended with {code}: {text.Trim()}\n        saved: {saved}");
+                helper.Remove();
+                Check.No(Directory.Exists(places.Own));
+            }
+        }
+        Try(Bash, ["-c"], "tr -d ' ' | tr -cd 'a-zO' | cut -c1-9", "sessionid");
+        if (!OperatingSystem.IsWindows()) return;
+        // People without Git Bash get PowerShell. How exactly Claude Code starts it is not written down anywhere, this is the usual way.
+        var old = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        List<string> shells = [old];
+        if ((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Select(d => Path.Combine(d, "pwsh.exe")).FirstOrDefault(File.Exists) is { } fresh) shells.Add(fresh);
+        List<string> wrong = [];
+        foreach (var shell in shells)
+            try { Try(shell, ["-NoProfile", "-NonInteractive", "-Command"], $"powershell -NoProfile -ExecutionPolicy Bypass -File \"{script}\"", "mine: Opus 10"); Console.WriteLine($"        works in {shell}"); }
+            catch (Failure e) { wrong.Add(e.Message); }
+        if (wrong.Count > 0) throw new Failure(string.Join("\n        ", wrong));
     }
 
     void HelperAndCockpit()
