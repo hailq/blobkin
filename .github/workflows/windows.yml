@@ -1,0 +1,49 @@
+# Tests the Windows version on real Windows. It only reads this project, and knows no secrets.
+name: Windows
+
+on:
+  push:
+    branches: [feature/windows]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    defaults:
+      run:
+        shell: bash
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.405
+      - name: Run the tests and play through the app
+        run: ./check.sh
+      - name: Build the download and let it draw
+        if: always()
+        run: |
+          mkdir -p artifacts/pictures artifacts/trial
+          python compare/make-pictures.py artifacts/pictures
+          for p in Blobkin.Helper Blobkin; do dotnet publish $p -c Release -r win-x64 --self-contained --artifacts-path artifacts/win; done
+          artifacts/win/publish/Blobkin/release_win-x64/Blobkin.exe --draw artifacts/pictures/look-new.txt artifacts/trial/drawn.png
+          ls -l artifacts/trial/drawn.png
+      - name: Keep the pictures, all with made-up data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: windows/artifacts/trial
+          retention-days: 7

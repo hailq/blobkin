@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>blobkin-helper</AssemblyName>
+    <RootNamespace>Blobkin.Helper</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Version>0.15.0</Version>
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <!-- One file that needs nothing else. Trimming makes each start about 50 ms slower and the download 8 MB smaller. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <DebugType>none</DebugType>
+    <PublishTrimmed Condition="'$(SelfContained)' == 'true'">true</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Blobkin.Core/Blobkin.Core.csproj" />
+  </ItemGroup>
+</Project>
