@@ -8,7 +8,7 @@
 
 It watches Claude Code and Codex, waves when they need you, and shows your limits as cookies.
 
-[**Download for Mac**](https://github.com/hailq/blobkin/releases/latest) · [Website](https://hailq.github.io/blobkin/) · [What it reads](#what-it-reads-and-what-it-doesnt)
+[**Download for Mac**](https://github.com/hailq/blobkin/releases/latest) · [Website](https://blobkin.app) · [What it reads](#what-it-reads-and-what-it-doesnt)
 
 Free and open source, for macOS 12 or newer, on Apple silicon and Intel
 

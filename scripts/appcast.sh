@@ -10,7 +10,7 @@ feed="$(mktemp -d)"; trap 'rm -rf "$feed"' EXIT
 cp "$dmg" "$feed/Blobkin-$version.dmg"
 cp "notes/$version.md" "$feed/Blobkin-$version.md"
 .build/artifacts/sparkle/Sparkle/bin/generate_appcast --account blobkin --embed-release-notes --maximum-deltas 0 \
-  --link https://hailq.github.io/blobkin/ --download-url-prefix "$online/" -o "$feed/appcast.xml" "$feed"
+  --link https://blobkin.app/ --download-url-prefix "$online/" -o "$feed/appcast.xml" "$feed"
 grep -q "sparkle:edSignature" "$feed/appcast.xml" || { echo "The update was not signed."; exit 1; }
 mv "$feed/appcast.xml" "$list"
 echo "Wrote $list"
