@@ -95,7 +95,7 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
 
 Ideas, bugs and drawings are welcome. [Tell Pip what you think](https://github.com/hailq/blobkin/issues/new/choose), or read [CONTRIBUTING.md](CONTRIBUTING.md) to build it yourself.
 
-If Pip makes you smile, a star helps other people find it.
+If Pip makes you smile, a star helps other people find it. You can also follow Pip on [Instagram](https://www.instagram.com/blobkinapp/) and [TikTok](https://www.tiktok.com/@blobkinapp).
 
 ## License
 
