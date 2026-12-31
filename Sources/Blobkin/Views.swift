@@ -55,7 +55,10 @@ struct BlobkinWindow: View {
             .foregroundStyle(Look.ink)
             .background(Look.card)
             .frame(width: Self.size.width, height: Self.size.height)
+            .overlay { if let thrown { Confetti(start: thrown) } }
+            .onAppear { if !still, Welcome.over(welcome), Party.due() { thrown = Date() } }
     }
+    @State private var thrown: Date?
 
     private var pages: some View {
         VStack(spacing: 0) {
@@ -108,12 +111,14 @@ struct Header: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var booped: Date?
     @State private var boops = 0
+    @State private var wish: String?
     @State private var spin = Spin()
     @State private var dizzy = false
 
     private var words: (String, String) {
         guard let s = store.snapshot else { return ("Waking up…", "Reading the last three weeks.") }
         if dizzy { return ("Whoa…", "Everything is spinning!") }
+        if let wish { return ("For you!", wish) }
         if booped != nil { return (LivePip.giggle(boops), "That tickles.") }
         if store.mood != .wave {
             if store.focus.timer != nil { return ("Shh, focusing", store.focus.leftWords + ". Only questions get through.") }
@@ -137,13 +142,13 @@ struct Header: View {
     }
 
     var body: some View {
-        let alive = !still && !quiet && !reduceMotion && sky.now != nil
+        let newYear = Together.special == .newYear, alive = !still && !quiet && !reduceMotion && (sky.now != nil || newYear)
         ZStack(alignment: .topTrailing) {
             TimelineView(.animation(minimumInterval: 1 / 30, paused: !alive)) { time in
-                Canvas { g, s in Scene(night: sky.night, weather: sky.now, time: alive ? time.date.timeIntervalSinceReferenceDate : nil).draw(g, s) }
+                Canvas { g, s in Scene(night: sky.night, weather: sky.now, time: alive ? time.date.timeIntervalSinceReferenceDate : nil, fireworks: newYear).draw(g, s) }
             }
             HStack(spacing: 0) {
-                LivePip(store: store, sky: sky, gym: store.gym, booped: booped, dizzy: dizzy, moving: !still, headroom: 16)
+                LivePip(store: store, sky: sky, gym: store.gym, booped: booped, dizzy: dizzy, moving: !still, wished: wish != nil, headroom: 16)
                 .frame(width: 142, height: 152)
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -155,6 +160,10 @@ struct Header: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { dizzy = false }
                     }
                     booped = t; boops += 1
+                    if Together.special == .lunarNewYear, store.mood != .nap {
+                        let w = SpecialDay.wish(boops); wish = w
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if wish == w { wish = nil } }
+                    }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if booped == t { booped = nil } }
                 }
                 .accessibilityElement().accessibilityLabel("Pip").accessibilityAddTraits(.isButton)

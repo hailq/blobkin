@@ -26,7 +26,8 @@ enum Hat: String, CaseIterable, Identifiable {
         }
     }
 
-    func draw(_ g: Pen) {
+    /// `year` is for the band of the top hat on January 1.
+    func draw(_ g: Pen, year: Int? = nil) {
         func dot(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ color: UInt32, _ ry: CGFloat? = nil) {
             let ry = ry ?? rx
             g.fill(Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)), with: .color(Color(color)))
@@ -37,7 +38,7 @@ enum Hat: String, CaseIterable, Identifiable {
         case .santa:
             g.fill(Path(roundedRect: CGRect(x: 40, y: 48, width: 120, height: 20), cornerRadius: 10), with: .color(Color(0xfff7f0)))
             dot(172, 46, 11, 0xfff7f0)
-        case .topper: dot(100, 53, 60, 0x3b3560, 9)
+        case .topper: if let year { NewYear.band(g, year) }; dot(100, 53, 60, 0x3b3560, 9)
         case .blossom:
             g.fill(Path(roundedRect: CGRect(x: 44, y: 48, width: 112, height: 15), cornerRadius: 7), with: .color(Color(0xffc53d)))
             for (cx, cy, k) in [(134, 38, 1), (116, 24, 0.7)] as [(CGFloat, CGFloat, CGFloat)] {
@@ -121,10 +122,15 @@ enum Gear {
     /// Tests can pretend it is another day, like --date 2026-10-31.
     private static let pretend: Date? = option("--date").flatMap { try? Date($0 + "T12:00:00Z", strategy: .iso8601) }
     static var today: Date { pretend ?? Date() }
+    /// Picked in the menu of a preview.
+    static var tried: SpecialDay?
+    /// The one that starts on January 1. In a preview in December that is the next one.
+    static var year: Int { let c = Calendar.current.dateComponents([.year, .month], from: today); return c.year! + (tried != nil && c.month! > 6 ? 1 : 0) }
 
     static var dressesUp: Bool { UserDefaults.standard.object(forKey: Key.dressUp) == nil || UserDefaults.standard.bool(forKey: Key.dressUp) }
     /// Why Pip is dressed up today, if it is. Pictures with made-up data stay plain unless they ask for a day.
     static var special: SpecialDay? {
+        if let tried { return tried }
         guard dressesUp, pretend != nil || option("--demo") == nil else { return nil }
         return SpecialDay.on(today, born: born)
     }

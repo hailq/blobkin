@@ -54,6 +54,15 @@ public enum SpecialDay: Equatable, Sendable {
     }
 }
 
+extension SpecialDay {
+    /// What is in the red envelope. One more with every click.
+    public static let wishes = [
+        "May your builds pass the first time.", "May your cookie jar never be empty.", "May every bug be a small one.", "May good health and good code find you.",
+        "May your questions have short answers.", "May the new year bring you calm days.", "May your tests be green and your tea be hot.", "May luck sit next to you all year."
+    ]
+    public static func wish(_ n: Int) -> String { wishes[((n % wishes.count) + wishes.count) % wishes.count] }
+}
+
 /// Counts quick clicks. Too many in a row make Pip dizzy.
 public struct Spin: Sendable {
     public static let limit = 8, gap: TimeInterval = 1

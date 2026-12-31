@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.gym.onChange = { [weak self] in self?.store.objectWillChange.send(); self?.store.onChange() }
         store.tricks.onShow = { [weak self] in self?.pet.perform($0) }
         store.tricks.onChange = { [weak self] in DispatchQueue.main.async { self?.pet.update() } }
+        NewYearMenu.shared.onTry = { [weak self] in self?.store.objectWillChange.send(); self?.pet.rehearse() }
         // Not at once: Pip finishes its sentence first.
         store.album.onChange = { [weak self] in DispatchQueue.main.async { self?.pet.update() } }
         pet.doorway = { [weak self] in self?.panel?.frame }
@@ -138,6 +139,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     case "over": pet.moveOver()
                     case let t where t.hasPrefix("try-"): Trick(rawValue: String(t.dropFirst(4))).map(pet.perform)
                     case "wait": break
+                    case "wish": pet.wish()
+                    case "toot": pet.toot(now: true)
+                    case "eve": NewYearMenu.shared.pick(.newYearsEve)
+                    case "newyear": NewYearMenu.shared.pick(.newYear)
+                    case "lunar": NewYearMenu.shared.pick(.lunarNewYear)
+                    case "today": NewYearMenu.shared.pick(nil)
                     case "box": if let w = pet.boxPanel { for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { NSEvent.mouseEvent(with: t, location: CGPoint(x: 30, y: 30), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map(w.sendEvent) } } else { print("no box") }
                     case "tuck": pet.tuck()
                     case "away": Pet.pretendIdle = 600; pet.update()
@@ -203,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             click("--then")
             DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.5) { [self] in
                 if let i = pet.portrait { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: "-pet.png"))) }
-                for (window, name) in [(panel, ""), (pet.bubble, "-bubble"), (pet.treat?.panel, "-treat"), (pet.boxPanel, "-box")] as [(NSPanel?, String)] {
+                for (window, name) in [(panel, ""), (pet.bubble, "-bubble"), (pet.treat?.panel, "-treat"), (pet.boxPanel, "-box"), (pet.confettiPanel, "-confetti")] as [(NSPanel?, String)] {
                     guard let v = window?.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
                     v.cacheDisplay(in: v.bounds, to: r)
                     try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file.replacingOccurrences(of: ".png", with: name + ".png")))

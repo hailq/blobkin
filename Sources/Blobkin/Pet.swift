@@ -8,7 +8,7 @@ struct LivePip: View {
     @ObservedObject var store: Store
     @ObservedObject var sky: Sky
     @ObservedObject var gym: Gym
-    var booped: Date?, dizzy = false, moving = true, fps = 30.0
+    var booped: Date?, dizzy = false, moving = true, fps = 30.0, wished = false
     /// Free space above, so a hat is not cut off in a jump.
     var headroom: CGFloat = 0
     @AppStorage(Key.friend) private var friend = Friend.blob
@@ -19,10 +19,14 @@ struct LivePip: View {
 
     var body: some View {
         let moving = moving && !quiet && !reduceMotion, hat = Together.hat(hat)
+        let day = Together.special, year = Together.year
         TimelineView(.animation(minimumInterval: 1 / fps, paused: !moving)) { time in
             Canvas { g, s in
+                // On New Year's Eve the horn sounds now and then. Four breaths, so the body moves on smoothly.
+                let beat = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Blob.toot * 4)
+                let blows = day == .newYearsEve && moving && !dizzy && [.happy, .cheer].contains(store.mood) && beat < Blob.toot
                 let hop = booped.map { min(1, time.date.timeIntervalSince($0) / 0.5) } ?? 1
-                Blob(friend: friend, mood: dizzy || (hop < 1 && store.workout != nil) ? .happy : store.mood, coat: coat, time: moving ? time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0, hat: hat, weather: sky.now, dizzy: dizzy, build: gym.build, workout: hop > 0 && hop < 1 ? nil : store.workout, flex: store.victory || (hop < 1 && gym.build > .soft), pastime: dizzy ? nil : store.pastime)
+                Blob(friend: friend, mood: dizzy || (hop < 1 && store.workout != nil) ? .happy : store.mood, coat: coat, time: moving ? blows ? beat : time.date.timeIntervalSinceReferenceDate : nil, hop: moving && hop < 1 ? max(0, hop) : 0, hat: hat, weather: sky.now, dizzy: dizzy, mouth: blows ? .blow : nil, year: day == .newYear ? year : nil, envelope: day == .lunarNewYear ? (wished ? .open : .closed) : nil, build: gym.build, workout: hop > 0 && hop < 1 ? nil : store.workout, flex: store.victory || (hop < 1 && gym.build > .soft), pastime: dizzy ? nil : store.pastime)
                     .draw(g, in: CGRect(x: 0, y: headroom, width: s.width, height: s.height - headroom))
             }
         }
@@ -57,6 +61,8 @@ final class Pet: NSObject {
     /// The trick Pip shows right now, and what comes when it has hopped out for that.
     private var act: Trick?, acts = 0, visiting = false, debut: (() -> Void)?, staged = false
     private var box: Treat?
+    /// New Year: the horn, when it sounds next, and how many wishes were read.
+    private var blowing = false, nextToot = Date.distantPast, wishes = Int.random(in: 0..<8), confetti: NSPanel?
     private var tidings = Tidings(), absence = Absence(), told = Set<String>()
     /// Where the window is, so Pip can hop out of it when it is let out.
     var doorway: () -> CGRect? = { nil }
@@ -89,7 +95,7 @@ final class Pet: NSObject {
     var saying: String? { bubble?.isVisible == true ? said.map { [$0.title, $0.text, $0.button.map { "[\($0)]" }, $0.also.map { "[\($0)]" }].compactMap { $0 }.joined(separator: " | ") } : nil }
     var twoButtons: Bool { said?.also != nil }
     /// The picture itself, for tests.
-    var portrait: CGImage? { view?.pictures.last }
+    var portrait: CGImage? { blowing ? view.flatMap { $0.pictures.isEmpty ? nil : $0.pictures[$0.pictures.count / 2] } : view?.pictures.last }
     var live: CGImage? { view?.live }
 
     @objc nonisolated private func changed() { DispatchQueue.main.async { MainActor.assumeIsolated { self.update() } } }
@@ -116,6 +122,7 @@ final class Pet: NSObject {
         if hungry, !wasHungry, edge == nil { say(Say(text: "Psst. \(store.hungryWords)"), for: 20) }
         wasHungry = hungry
         greet()
+        toot()
         present()
         clockIn()
         grow()
@@ -218,11 +225,55 @@ final class Pet: NSObject {
         let u = UserDefaults.standard
         guard let day = Together.special, store.snapshot != nil, question == nil, talk == nil, !peeks, store.focus.timer == nil, !u.bool(forKey: Key.quiet),
               Self.idle < Absence.back || option("--date") != nil else { return }
-        let mark = "\(day) \(Calendar.current.component(.year, from: Together.today))"
-        guard u.string(forKey: Key.greeted) != mark else { return }
-        u.set(mark, forKey: Key.greeted)
-        say(Say(title: day.title, text: day.text), for: 8)
+        if Together.tried != nil { guard party else { return }; party = false } else {
+            let mark = "\(day) \(Calendar.current.component(.year, from: Together.today))"
+            guard u.string(forKey: Key.greeted) != mark else { return }
+            u.set(mark, forKey: Key.greeted)
+        }
+        let lunar = day == .lunarNewYear
+        say(Say(title: day.title, text: lunar ? "Click my red envelope!" : day.text, envelope: lunar ? .closed : nil), for: lunar ? 12 : 8)
+        nextToot = .distantPast
+        if Party.due() { celebrate() }
     }
+
+    // MARK: New Year
+
+    private var party = false
+    /// Someone picked a day in the preview's menu.
+    func rehearse() {
+        party = true; blowing = false; nextToot = .distantPast
+        if talk != nil { quiet() }
+        update()
+    }
+    /// On New Year's Eve Pip blows its horn every few minutes, and when someone clicks it.
+    func toot(now asked: Bool = false) {
+        guard Together.special == .newYearsEve, body != nil, lively, asked || nextToot <= Date(), !blowing, !dizzy, mouth == nil, tilt == nil, !peeks, !travelling, !carried, act == nil, talk?.say.watch != true,
+              asked || [.happy, .cheer, .focus].contains(store.mood), ![.wave, .nap].contains(store.mood), store.focus.timer == nil, asked || Self.idle < Absence.back else { return }
+        blowing = true; nextToot = Date() + 240
+        paint()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Blob.toot) { [weak self] in self?.blowing = false; self?.paint() }
+    }
+    /// The envelope shows only when nothing keeps the hands busy.
+    var holdsEnvelope: Bool { Together.special == .lunarNewYear && [.happy, .hungry].contains(store.mood) && !peeks && !dizzy && mouth == nil && act == nil && store.pastime == nil || talk?.say.envelope != nil }
+    func wish() {
+        guard Together.special == .lunarNewYear, !travelling, !dizzy, mouth == nil else { return }
+        if lively { view?.play(Touch.move(Friend.chosen, .hat)) }
+        chatting = false
+        say(Say(title: "For you!", text: SpecialDay.wish(wishes), envelope: .open), for: 7)
+        wishes += 1
+    }
+    private func celebrate() {
+        guard let f = body?.frame, confetti == nil else { return }
+        let size = CGSize(width: 380, height: 340), p = Self.panel(size)
+        p.ignoresMouseEvents = true
+        p.contentView = NSHostingView(rootView: Confetti().frame(width: size.width, height: size.height))
+        p.setFrameOrigin(CGPoint(x: f.midX - size.width / 2, y: f.minY - 20))
+        p.orderFrontRegardless()
+        confetti = p
+        DispatchQueue.main.asyncAfter(deadline: .now() + Confetti.seconds) { [weak self] in self?.confetti?.orderOut(nil); self?.confetti?.contentView = nil; self?.confetti = nil }
+    }
+    /// For tests.
+    var confettiPanel: NSPanel? { confetti }
 
     private static func panel(_ size: CGSize) -> NSPanel {
         let p = NSPanel(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -292,11 +343,13 @@ final class Pet: NSObject {
         // Muscles come out at rest, and at the machines only for a proper boop.
         let busy = travelling || carried, watch = words?.watch == true && !dizzy && mouth == nil && tilt == nil && !busy
         let showing = busy ? nil : act, desk = showing == .focus || showing == .workout
+        let day = Together.special, holds = busy || showing != nil || tilt != nil ? nil : talk?.say.envelope
+        let mouth = mouth ?? (blowing && !busy && !watch && !dizzy && tilt == nil && showing == nil ? .blow : nil)
         let moment = flexing && !watch && !dizzy && mouth == nil && tilt == nil
-        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil || moment || watch ? .happy : desk ? .focus : showing != nil ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: busy, build: tilt != nil ? .soft : store.gym.build, workout: busy || watch ? nil : desk ? (showing == .workout ? .lift : nil) : store.workout, flex: moment || store.victory && !watch && showing == nil, watch: watch, pastime: showing == nil ? store.pastime : nil)
+        let blob = Blob(friend: .chosen, mood: dizzy || mouth != nil || tilt != nil || moment || watch || holds != nil ? .happy : desk ? .focus : showing != nil ? .happy : store.mood, coat: Coat(rawValue: u.string(forKey: Key.coat) ?? "") ?? .mint, hat: tilt != nil ? .none : Together.hat(Hat(rawValue: u.string(forKey: Key.hat) ?? "") ?? .none), weather: tilt != nil ? nil : store.sky.now, dizzy: dizzy, mouth: mouth, year: day == .newYear ? Together.year : nil, envelope: day == .lunarNewYear ? holds ?? .closed : nil, lean: tilt.map { $0 == .left ? 60 : -60 } ?? 0, aloft: busy, build: tilt != nil ? .soft : store.gym.build, workout: busy || watch || holds != nil ? nil : desk ? (showing == .workout ? .lift : nil) : store.workout, flex: moment || store.victory && !watch && showing == nil && holds == nil, watch: watch, pastime: showing == nil && holds == nil ? store.pastime : nil)
         let now = busy ? nil : blob.mood == .focus ? blob.workout?.rawValue : blob.rest?.rawValue
         view?.show(blob, moving: lively && seen && !onTheMove && !moment && !ProcessInfo.processInfo.isLowPowerModeEnabled, scale: body?.backingScaleFactor ?? 2)
-        if now != machine { machine = now; if lively, seen, !onTheMove, !moment { view?.play(.swap) } }
+        if now != machine, mouth != .blow { machine = now; if lively, seen, !onTheMove, !moment { view?.play(.swap) } }
         aim()
     }
 
@@ -315,6 +368,8 @@ final class Pet: NSObject {
         var session: Session? = nil
         /// Pip looks at its wristwatch while it says this.
         var watch = false
+        /// The greeting on Lunar New Year, and a wish. Pip puts everything else down to hold the envelope.
+        var envelope: Envelope? = nil
     }
 
     private var question: Session? { store.visible.first { $0.state == .needs && !$0.limitReached } }
@@ -383,7 +438,7 @@ final class Pet: NSObject {
         earn(.boop)
         // Strong friends like to show it, every other time.
         let proud = !asleep && spot == .face && boops % 2 == 0 && store.mood != .wave && store.gym.build > .soft
-        if proud { flex(for: 1.8) }
+        if proud { flex(for: 1.8) } else { toot(now: true) }
         if lively { view?.play(asleep ? .stir : proud ? .pump : Touch.move(friend, spot)) }
         var s = store.snapshot
         s?.sessions = store.visible
@@ -601,6 +656,7 @@ final class Pet: NSObject {
         store.focus.addItems(to: m)
         store.gym.addItems(to: m)
         store.free.addItems(to: m)
+        NewYearMenu.shared.addItems(to: m)
         if !peeks { m.addItem(withTitle: "Move Over", action: #selector(moveOver), keyEquivalent: "").target = self }
         if !peeks { m.addItem(withTitle: treat == nil ? "Give a Cookie" : "Put the Cookie Away", action: #selector(cookie), keyEquivalent: "").target = self }
         m.addItem(withTitle: "What Can You Do?", action: #selector(openBook), keyEquivalent: "").target = self
@@ -781,7 +837,7 @@ final class PetView: NSView {
 
     func show(_ blob: Blob, moving: Bool, scale: CGFloat) {
         setAccessibilityLabel("Pip on the desktop, \(blob.mood.rawValue)")
-        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.lean) \(blob.aloft) \(blob.build) \(blob.flex) \(blob.watch) \(blob.workout.map { $0.rawValue } ?? "desk") \(blob.rest?.rawValue ?? "") \(blob.mouth.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
+        let new = "\(blob.friend) \(blob.mood) \(blob.coat) \(blob.hat) \(blob.dizzy) \(blob.lean) \(blob.aloft) \(blob.build) \(blob.flex) \(blob.watch) \(blob.workout.map { $0.rawValue } ?? "desk") \(blob.rest?.rawValue ?? "") \(blob.mouth.map { "\($0)" } ?? "") \(blob.year ?? 0) \(blob.envelope.map { "\($0)" } ?? "") \(Gear.worn(blob.weather, blob.mood)) \(moving) \(scale)"
         guard new != look else { return }
         look = new; worn = blob.hat != .none && blob.hat != .flower
         // One loop per mood. Most go up and come back the same way, so half of it is enough.
@@ -805,6 +861,9 @@ final class PetView: NSView {
         } else if blob.mouth == .munch {
             pictures = (0..<32).compactMap { paint(Double($0) / 32 * Blob.meal, blink: false) }
             play.values = pictures; play.duration = Blob.meal
+        } else if blob.mouth == .blow {
+            pictures = (0..<36).compactMap { paint(Double($0) / 36 * Blob.toot, blink: false) }
+            play.values = pictures; play.duration = Blob.toot
         } else if let w = blob.workout, blob.mood == .focus {
             pictures = (0..<w.frames).compactMap { paint(Double($0) / Double(w.frames) * w.seconds, blink: false) }
             play.values = pictures; play.duration = w.seconds
@@ -876,7 +935,7 @@ final class PetView: NSView {
         return g.makeImage()
     }
 
-    override func accessibilityPerformPress() -> Bool { pet?.boop(); return true }
+    override func accessibilityPerformPress() -> Bool { if pet?.holdsEnvelope == true { pet?.wish() } else { pet?.boop() }; return true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         guard touches(convert(event.locationInWindow, from: nil)) else { return }
@@ -895,7 +954,7 @@ final class PetView: NSView {
             // The first click of a double click has already made Pip react.
             if event.clickCount > 1 { pet?.twirl() }
             if event.clickCount == 2 { pet?.openWindow() }
-            else if event.clickCount < 2 { let p = convert(event.locationInWindow, from: nil); pet?.boop(Touch.spot(p, hat: worn)) }
+            else if event.clickCount < 2 { let p = convert(event.locationInWindow, from: nil); if pet?.holdsEnvelope == true, NewYear.onEnvelope(p) { pet?.wish() } else { pet?.boop(Touch.spot(p, hat: worn)) } }
         }
         grab = nil
         pet?.aim()

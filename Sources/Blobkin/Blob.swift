@@ -71,9 +71,12 @@ struct Blob {
     var dizzy = false
     static let spin = 1.2
     /// A cookie comes near, or is being eaten. Eating takes `meal` seconds.
-    enum Mouth { case open, munch }
+    /// `blow` is the party horn, which takes `toot` seconds.
+    enum Mouth { case open, munch, blow }
     var mouth: Mouth? = nil
-    static let meal = 2.1
+    static let meal = 2.1, toot = 2.4
+    /// New Year: the number on the top hat, and the red envelope while a hand is free.
+    var year: Int? = nil, envelope: Envelope? = nil
     /// Leaning in from the edge of the screen, in degrees.
     var lean = 0.0
     /// In the air there is no shadow under the feet.
@@ -226,6 +229,10 @@ struct Blob {
                 }
             }
             if left > 0.1 { line(a, "M38 128Q50 146 78 148", coat.shade, 21); arm(a, 38, 128, 78, 148); arm(a, 162, 128, 124, 148) }
+        } else if mouth == .blow {
+            open(102, 9)
+            for x: CGFloat in [58, 142] { oval(a, x, 122, 14, 11, robot ? face.opacity(0.25) : Color(0xff7a9c).opacity(0.65)) }
+            oval(a, 100, 125, 7, 7, face); NewYear.horn(a, time ?? Self.toot / 2)
         } else if workout == .lift {
             line(a, "M66 92l18 6M134 92l-18 6", face, 5)
             if Workout.strains(phase) { line(a, "M68 102l14 5l-14 5M132 102l-14 5l14 5", face, 5) } else { open(107, 7) }
@@ -277,7 +284,8 @@ struct Blob {
         if let rest { rest.before(g, a, phase, coat: coat, arm: arm) }
         if !tiny, hat == .none, workout != nil || flex || rest == .rest { Workout.band(a, body) }
         if rest == .doze, hat == .none { Pastime.nightcap(a) }
-        if !tiny { hat.draw(a); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil || rest == .doze ? .cheer : mood, a, eating: mouth != nil || rest == .rest, busy: workout != nil || flex || watch || rest != nil) } } // no sunglasses over the spirals
+        if !tiny, let envelope, [.happy, .hungry].contains(mood), workout == nil, rest == nil, !flex, !watch, mouth == nil, lean == 0, !dizzy { NewYear.envelope(a, envelope); oval(a, 26, 160, 8, 7, coat.body) }
+        if !tiny { hat.draw(a, year: year); if let weather { Gear.draw(weather, friend: friend, mood: dizzy || mouth != nil || rest == .doze ? .cheer : mood, a, eating: mouth != nil || rest == .rest, busy: workout != nil || flex || watch || rest != nil) } } // no sunglasses over the spirals
         if dizzy, !tiny {
             for i in 0..<4 {
                 let w = round + Double(i) * .pi / 2
@@ -300,7 +308,7 @@ struct Blob {
 
 /// The hills behind Pip. Without weather it is a warm evening; with it, clouds, mist, heat, cold, wind and dirty air each change the picture.
 struct Scene {
-    var night: Bool, weather: Weather? = nil, time: Double? = nil
+    var night: Bool, weather: Weather? = nil, time: Double? = nil, fireworks = false
 
     private typealias RGB = SIMD3<Double>
     private static func rgb(_ h: UInt32) -> RGB { RGB(Double(h >> 16 & 255), Double(h >> 8 & 255), Double(h & 255)) / 255 }
@@ -381,6 +389,8 @@ struct Scene {
                 b.fill(Path(svg: "M14 0L-2 26H8L2 48L24 18H13L22 0Z"), with: .color(Color(0xffe27a).opacity(glow)))
             }
         }
+
+        if fireworks { NewYear.fireworks(g, s, night: night, time) }
 
         func hill(_ y0: CGFloat, _ c1: CGFloat, _ y1: CGFloat, _ color: Color) {
             var p = Path(); p.move(to: CGPoint(x: 0, y: y0 * s.height))

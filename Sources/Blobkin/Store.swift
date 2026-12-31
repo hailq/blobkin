@@ -7,7 +7,7 @@ import UserNotifications
 enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let focus = "focus", askedNotify = "askedNotify", helperNo = "helperNo", helperNoAt = "helperNoAt", wantsUpdates = "wantsUpdates", updatesDecided = "updatesDecided"
-    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", born = "born", city = "city", askedPlace = "askedPlace", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", muted = "muted", hinted = "hinted", longTasks = "longTasks", album = "album", friendsMet = "friendsMet"
+    static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", confetti = "confetti", born = "born", city = "city", askedPlace = "askedPlace", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", muted = "muted", hinted = "hinted", longTasks = "longTasks", album = "album", friendsMet = "friendsMet"
     static let tricks = "tricks", present = "present", presentOffered = "presentOffered", version = "version"
     /// `drags` once someone knows how to shoo Pip.
     static let knowsShaking = 9
@@ -259,7 +259,12 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     /// A long piece of work was finished: time to show some muscle.
     var victory: Bool { mood == .cheer && focus.finished == nil && visible.contains { Muscle.counts($0) && now - $0.since < Leisure.flex } }
     /// What Pip does with its free time right now.
-    var pastime: Pastime? { [.happy, .cheer].contains(mood) && focus.timer == nil && focus.finished == nil && !victory ? free.pastime : nil }
+    var pastime: Pastime? {
+        guard [.happy, .cheer].contains(mood), focus.timer == nil, focus.finished == nil, !victory, let p = free.pastime else { return nil }
+        // On Lunar New Year the hands are full: Pip holds an envelope for you.
+        if Together.special == .lunarNewYear, !free.trying, ![.rest, .doze].contains(p) { return nil }
+        return p
+    }
 
     static func key(_ s: Session) -> String { "\(s.id)@\(Int(s.since))" }
     func dismiss(_ s: Session) { dismissed.insert(Self.key(s)); onChange() }

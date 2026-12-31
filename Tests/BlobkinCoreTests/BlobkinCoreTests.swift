@@ -682,6 +682,11 @@ final class BlobkinCoreTests: XCTestCase {
         XCTAssertNil(old.here); XCTAssertEqual(try JSONDecoder().decode(City.self, from: JSONEncoder().encode(hanoi)), hanoi)
     }
 
+    func testWishes() {
+        XCTAssertEqual(Set((0..<8).map(SpecialDay.wish)).count, SpecialDay.wishes.count); XCTAssertEqual(SpecialDay.wish(8), SpecialDay.wish(0))
+        for w in SpecialDay.wishes { XCTAssertLessThanOrEqual(w.count, 50) }
+    }
+
     func testTricks() {
         XCTAssertEqual(Trick.new(since: "0.15", now: "0.16"), [.watch, .weather, .far])
         XCTAssertEqual(Trick.new(since: "0.9", now: "0.20-preview"), [.watch, .weather, .far], "0.9 is older than 0.16")
