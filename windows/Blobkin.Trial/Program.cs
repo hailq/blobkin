@@ -37,6 +37,8 @@ var asked = new List<string>();
 var sky = "61";
 double idle = 0;
 Area? inUse = null;
+Console.WriteLine($"This computer: animations {(Here.Calm ? "off" : "on")}, {(Here.Fahrenheit ? "Fahrenheit" : "Celsius")}, times like {Here.TimeFormat}, {TimeZoneInfo.Local.Id}");
+Here.Pretended = (false, false);
 Pet.Idle = () => idle; Pet.Locked = () => false; Pet.WindowInUse = () => inUse; Store.HourNow = () => 12;
 Task<byte[]?> Load(string url)
 {
@@ -176,6 +178,8 @@ async Task Play()
     await Press(app.Window, "London, England, United Kingdom"); await Wait(0.2);
     Check("and its weather comes", app.Store.Sky.Now?.Kind == WeatherKind.Rain && Has(app.Window, "In London, England") && Has(app.Window, "Only weather and air are online"), app.Store.Sky.Now); await Picture(app.Window, "settings-weather");
     await Press(app.Window, "Home"); Check("it is on the first page", Has(app.Window, "Feels like 10°, today 7° to 14°, rain 84%") && Has(app.Window, "62, moderate")); await Picture(app.Window, "home-rain");
+    Here.Pretended.Fahrenheit = true; await Press(app.Window, "Settings"); await Press(app.Window, "Home");
+    Check("and in Fahrenheit where people use it", Has(app.Window, "Feels like 49°, today 45° to 56°, rain 84%")); Here.Pretended.Fahrenheit = false;
     await Press(app.Window, "Settings"); await Press(app.Window, "Forget"); Check("forgotten, Blobkin is offline again", settings.City is null && Has(app.Window, "Blobkin never goes online.")); app.Close();
 
     // The gym
@@ -244,6 +248,12 @@ async Task Play()
     await Wait(0.7);
     Check("Pip can be carried", dropped.X < start.X - 300 && Math.Abs(body.Position.X - dropped.X) < 3, (start, dropped, body.Position));
     Check("and its place is saved", settings.PetAt == (body.Position.X, body.Position.Y), settings.PetAt);
+    dropped = body.Position; settings.Pet = false; await Wait(0.2); Check("Pip can be put away", pet().Body is null);
+    settings.Pet = true; await Wait(0.3); body = pet().Body!; Check("and comes back to the same place", body.Position == dropped, (dropped, body.Position));
+    // With animations switched off in Windows
+    Here.Pretended.Calm = true; pet().MoveOver(); await Wait(0.1);
+    Check("without animations Pip is there at once", body.Position == new PixelPoint(-8400 - 198, 208) || body.Position == new PixelPoint(-9592, 208) || body.Position == new PixelPoint(-9592, 821) || body.Position == new PixelPoint(-8598, 821), body.Position);
+    Here.Pretended.Calm = false; await Wait(2.5);
     Mouse(body, RawPointerEventType.LeftButtonDown, face, RawInputModifiers.LeftMouseButton);
     for (var i = 0; i < 80; i++) Mouse(body, RawPointerEventType.Move, new(face.X - 30, face.Y - 30), RawInputModifiers.LeftMouseButton);
     Mouse(body, RawPointerEventType.LeftButtonUp, face);

@@ -374,7 +374,9 @@ sealed partial class CoreTests : IDisposable
     void ChangedClock()
     {
         // Santiago skips midnight in spring. Havana has it twice in autumn.
-        static string Start(string zone, string at, int back = 0) => Stamp(StartOfDay(Millis(at)!.Value, back, TimeZoneInfo.FindSystemTimeZoneById(zone)));
+        // Windows has its own names for them, and the app itself only ever asks for the zone of the computer.
+        Dictionary<string, string> windows = new() { ["America/Santiago"] = "Pacific SA Standard Time", ["America/Havana"] = "Cuba Standard Time", ["Europe/Berlin"] = "W. Europe Standard Time", ["Asia/Ho_Chi_Minh"] = "SE Asia Standard Time" };
+        string Start(string zone, string at, int back = 0) => Stamp(StartOfDay(Millis(at)!.Value, back, TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? windows[zone] : zone)));
         Check.Same(Start("America/Santiago", "2026-09-06T15:00:00Z"), "2026-09-06T04:00:00.000Z");
         Check.Same(Start("America/Havana", "2026-11-01T15:00:00Z"), "2026-11-01T04:00:00.000Z");
         Check.Same(Start("Europe/Berlin", "2026-03-30T10:00:00Z", 1), "2026-03-28T23:00:00.000Z");

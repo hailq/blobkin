@@ -6,7 +6,9 @@ quiet() { "$@" -v q --nologo 2>&1 | grep -E 'error|warn' | sort -u; }
 quiet dotnet publish Blobkin.Helper -c Release -r "$rid" --self-contained false -o artifacts/helper
 quiet dotnet build Blobkin.Tests -c Release
 quiet dotnet build Blobkin.Trial -c Release
-export BLOBKIN_HELPER; BLOBKIN_HELPER=$(ls "$PWD"/artifacts/helper/blobkin-helper{,.exe} 2>/dev/null | head -1)
+export BLOBKIN_HELPER; BLOBKIN_HELPER=$PWD/artifacts/helper/blobkin-helper
+# Git Bash on Windows also says yes to the name without .exe.
+if [ "$OS" = Windows_NT ]; then BLOBKIN_HELPER=$(cygpath -m "$BLOBKIN_HELPER.exe"); fi
 out=$(mktemp -d); jobs=()
 dotnet Blobkin.Tests/bin/Release/net10.0/Blobkin.Tests.dll > "$out/1" 2>&1 & jobs+=($!)
 dotnet Blobkin.Trial/bin/Release/net10.0/Blobkin.Trial.dll artifacts/trial > "$out/2" 2>&1 & jobs+=($!)

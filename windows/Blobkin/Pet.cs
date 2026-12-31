@@ -165,16 +165,20 @@ sealed class Pet
         View.PointerCaptureLost += (_, _) => { if (carried) Drop(); pressed = null; };
         b.Screens.Changed += (_, _) => ScreensChanged();
         Body = b;
-        var free = b.MainScreen.Free;
-        var home = store.Settings.PetAt is { } p ? (X: p.X, Y: (double)p.Y) : (X: free.Right - (Width + 40) * b.Dots, Y: free.Bottom - (Height + 20) * b.Dots);
-        b.MoveTo(home);
+        (double X, double Y) Home() => store.Settings.PetAt is { } p ? (p.X, p.Y) : (b.MainScreen.Free.Right - (Width + 40) * b.Dots, b.MainScreen.Free.Bottom - (Height + 20) * b.Dots);
+        b.MoveTo(Home());
         b.Show();
-        // Only now the window knows its size and the scaling of its screen.
-        b.MoveTo(Spots.Nearest(b.Place, b.Free));
+        // Only now the window knows the scaling of its screen, and Windows may have put it somewhere else.
+        b.MoveTo(Home());
+        var (x, y) = Home();
+        b.MoveTo(Spots.Nearest(new(x, y, Width * b.Dots, Height * b.Dots), b.Free));
         through = false;
         if (Here.CanPassThrough) { aim.Interval = TimeSpan.FromMilliseconds(30); aim.Start(); }
         if (WantsPeek && Side is { } e) { Peeks = true; tilt = e; b.MoveTo(Hideout(e)); }
         else if (Doorway() is { } door) ComeOut(door);
+        // The first layout can still push the window away.
+        var place = At;
+        Dispatcher.UIThread.Post(() => { if (Body == b && !travelling && !carried) b.MoveTo(place); }, DispatcherPriority.Background);
     }
 
     /// <summary>Let out for the first time: hops from the window to its place and tells how to get rid of it again.</summary>

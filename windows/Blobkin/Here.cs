@@ -12,6 +12,9 @@ static class Here
 {
     static bool Windows => OperatingSystem.IsWindows();
 
+    /// <summary>Tests decide these themselves, whatever the computer is set to.</summary>
+    public static (bool? Calm, bool? Fahrenheit) Pretended;
+
     // MARK: The computer
 
     /// <summary>Like "HH:mm" or "h:mm tt", from the settings of Windows.</summary>
@@ -30,6 +33,7 @@ static class Here
     {
         get
         {
+            if (Pretended.Calm is { } calm) return calm;
             if (!Windows) return false;
             var on = 1;
             if (SystemParametersInfo(0x1042, 0, ref on, 0) && on == 0) return true;
@@ -42,6 +46,7 @@ static class Here
     {
         get
         {
+            if (Pretended.Fahrenheit is { } f) return f;
             if (!OperatingSystem.IsWindows()) return false;
             using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\International");
             return key?.GetValue("iMeasure") is "1";
