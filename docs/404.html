@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · Blobkin</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<!-- GitHub shows this page for any wrong address, however deep, so every link here starts with a slash. -->
+<link rel="icon" type="image/png" href="/icon.png">
+<style>
+:root{--ink:#3a1c38;--soft:#6f4a69;--card:#fff8f3;--hot:#b43a5f;--on-hot:#fff8f3;
+  --sky1:#ffb9a8;--sky2:#ffe7c2;--hill1:#f79db0;--hill2:#ec7f9d;--sun:#ffd166}
+@media (prefers-color-scheme:dark){:root{--ink:#fdeef0;--soft:#d3b7cf;--card:#2d1f38;--hot:#ff9db5;--on-hot:#3a1c38;
+  --sky1:#3b2a6b;--sky2:#7d5294;--hill1:#5d4486;--hill2:#46336f;--sun:#fff1c9}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;background:var(--hill2)}
+body{margin:0;color:var(--ink);font:400 18px/1.55 ui-rounded,"SF Pro Rounded",Nunito,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,p{margin:0}
+h1{font-size:clamp(2.6rem,6.2vw,4.6rem);line-height:1.08;letter-spacing:-.02em;text-wrap:balance;font-weight:800}
+p{text-wrap:pretty}
+a{color:inherit;text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px;border-radius:8px}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+svg{display:block;overflow:visible}
+
+.top{position:absolute;inset:0 0 auto;z-index:3}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:76px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem;text-decoration:none}
+.brand img{width:36px;height:36px}
+.top nav{display:flex;gap:24px;font-weight:600;font-size:1rem}
+.top nav a{text-decoration:none;padding:8px 0}
+.top nav a:hover{text-decoration:underline}
+
+main{position:relative;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));isolation:isolate}
+.sun{position:absolute;right:7%;top:110px;width:110px;height:110px;border-radius:50%;background:var(--sun);z-index:-2}
+.hills{position:absolute;inset:auto 0 0;width:100%;height:44%;z-index:-1}
+main .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;min-height:100vh;min-height:100svh;align-items:center;padding:110px 0 60px}
+.lead{font-size:1.25rem;max-width:27em;margin:22px 0 30px}
+.get{display:inline-flex;align-items:center;min-height:58px;padding:0 30px;border-radius:29px;background:var(--hot);color:var(--on-hot);font-weight:700;font-size:1.15rem;text-decoration:none;transition:transform .15s}
+.get:hover{transform:translateY(-2px)}.get:active{transform:scale(.98)}
+.fine{margin-top:14px;font-size:.98rem;max-width:32em}
+.stage{display:grid;justify-items:center;align-self:end;gap:26px}
+.stage button{all:unset;cursor:pointer;width:min(470px,88vw);-webkit-tap-highlight-color:transparent}
+.stage button:focus-visible{outline:3px solid var(--hot);border-radius:40px}
+.say{position:relative;width:max-content;max-width:min(300px,86vw);min-height:78px;background:var(--card);border-radius:22px;padding:13px 20px;line-height:1.35}
+.say::after{content:"";position:absolute;bottom:-8px;left:50%;width:18px;height:18px;margin-left:-9px;background:var(--card);rotate:45deg;border-radius:4px}
+.say b{display:block;font-size:1.15rem}.say span{color:var(--soft);font-size:1rem}
+
+/* How much of the page is left: 1 is the first bite, 4 is a cookie instead. */
+[data-bites="1"] :is(.b2,.b3),[data-bites="2"] .b3,[data-bites="4"] :is(.page,.scrap,.chew),[data-bites]:not([data-bites="4"]) :is(.cookie,.smile){display:none}
+
+@media (max-width:900px){
+  main .wrap{grid-template-columns:1fr;padding:104px 0 24px;gap:30px;align-content:space-between}
+  .stage button{width:min(340px,88vw)}
+  .sun{width:72px;height:72px;top:auto;bottom:290px;right:-12px}
+}
+@media (max-width:620px){body{font-size:17px}.top nav a:first-child{display:none}}
+
+@media (prefers-reduced-motion:no-preference){
+  .all{animation:bob 2.4s ease-in-out infinite;transform-origin:100px 178px}
+  .eyes{animation:blink 4.6s infinite;transform-origin:100px 104px}
+  .chew{animation:chew .5s ease-in-out infinite alternate;transform-origin:100px 125px}
+  .hop{animation:hop .5s ease-out}
+}
+@keyframes bob{50%{transform:translateY(-5px)}}
+@keyframes blink{0%,95%,100%{transform:none}97%{transform:scaleY(.1)}}
+@keyframes chew{from{transform:scale(1.08,.82)}to{transform:scale(.94,1.1)}}
+@keyframes hop{40%{transform:translateY(-34px)}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/icon.png" alt="" width="36" height="36">Blobkin</a>
+  <nav aria-label="Main"><a href="/#install">Install</a><a href="/#follow">Follow Pip</a><a href="https://github.com/hailq/blobkin">GitHub</a></nav>
+</div></header>
+
+<main>
+  <div class="sun"></div>
+  <svg class="hills" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 48Q40 -10 100 50V100H0Z" fill="var(--hill1)"/><path d="M0 76Q42 46 100 66V100H0Z" fill="var(--hill2)"/></svg>
+  <div class="wrap">
+    <div>
+      <h1>Pip ate this page</h1>
+      <p class="lead">Or it was never here. Error 404 means there’s nothing at this address, so check it for a typo or start again from the home page.</p>
+      <a class="get" href="/">Go to the home page</a>
+      <p class="fine">Did a link bring you here? <a href="https://github.com/hailq/blobkin/issues">Tell us on GitHub</a> and we’ll fix it.</p>
+    </div>
+    <div class="stage">
+      <div class="say" id="say" aria-live="polite"><b>Mmf?</b><span>I thought it was a cookie.</span></div>
+      <button id="pip" type="button" aria-label="Boop Pip">
+        <svg data-bites="1" viewBox="-43 20 286 172" aria-hidden="true">
+          <defs>
+            <clipPath id="body"><path d="M100 34C146 34 172 74 172 118C172 160 146 178 100 178S28 160 28 118C28 74 54 34 100 34Z"/></clipPath>
+            <mask id="left" maskUnits="userSpaceOnUse" x="-10" y="-10" width="100" height="120">
+              <rect x="-10" y="-10" width="100" height="120" fill="#fff"/>
+              <g><circle cx="4" cy="1" r="9"/><circle cx="10" cy="18" r="11"/><circle cx="0" cy="12" r="13"/><circle cx="6" cy="31" r="12"/><circle cx="17" cy="4" r="11"/></g>
+              <g class="b2"><circle cx="24" cy="22" r="17"/><circle cx="38" cy="6" r="14"/><circle cx="8" cy="48" r="14"/></g>
+              <g class="b3"><circle cx="54" cy="2" r="9"/><circle cx="50" cy="20" r="19"/><circle cx="30" cy="42" r="18"/><circle cx="12" cy="66" r="15"/><circle cx="68" cy="8" r="15"/></g>
+            </mask>
+          </defs>
+          <ellipse cx="100" cy="181" rx="66" ry="7" fill="#43203f" opacity=".16"/>
+          <g class="all">
+            <path d="M38 130Q20 149 18 152" stroke="#6fd3ae" stroke-width="17" stroke-linecap="round" fill="none"/>
+            <path d="M100 34C146 34 172 74 172 118C172 160 146 178 100 178S28 160 28 118C28 74 54 34 100 34Z" fill="#6fd3ae"/>
+            <g clip-path="url(#body)"><path d="M126 20Q170 110 112 190H200V20Z" fill="#46ad89" opacity=".5"/><ellipse cx="68" cy="58" rx="20" ry="9" fill="#a6ecd0" transform="rotate(-28 68 58)"/></g>
+            <path d="M64 82q9-8 19-5M117 77q10-3 19 5" stroke="#3a1c38" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <g class="eyes" fill="#3a1c38"><circle cx="76" cy="102" r="9"/><circle cx="124" cy="102" r="9"/><g fill="#fff"><circle cx="72" cy="99" r="3.4"/><circle cx="120" cy="99" r="3.4"/></g></g>
+            <g fill="#ff7a9c" opacity=".55"><ellipse cx="55" cy="122" rx="12" ry="9"/><ellipse cx="145" cy="122" rx="12" ry="9"/></g>
+            <path class="chew" d="M86 125q5-7 10 0t10 0t8-2" stroke="#3a1c38" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+            <path class="smile" d="M88 119q12 12 24 0" stroke="#3a1c38" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+            <g class="page" transform="translate(166 80) rotate(-8) scale(.9)"><g mask="url(#left)">
+              <path d="M6 0H52L72 20V86Q72 92 66 92H6Q0 92 0 86V6Q0 0 6 0Z" fill="#fffdfa"/><path d="M52 0L72 20H58Q52 20 52 14Z" fill="#ecd3cf"/>
+              <path d="M14 34H58M14 48H58M14 62H44" stroke="#e0b5a8" stroke-width="5" stroke-linecap="round"/>
+            </g></g>
+            <g class="cookie" transform="translate(200 116)"><circle r="27" fill="#c98d4f"/><g fill="#6b3d22"><circle cx="-10" cy="-9" r="4.5"/><circle cx="9" cy="-13" r="3.5"/><circle cx="1" cy="3" r="4.5"/><circle cx="15" cy="5" r="4"/><circle cx="-13" cy="9" r="3.5"/></g></g>
+            <path d="M154 136Q180 162 198 140" stroke="#46ad89" stroke-width="17" stroke-linecap="round" fill="none"/>
+            <g class="scrap" fill="#fffdfa"><path d="M80 138l6-3 3 6-7 2Z"/><path d="M115 136l7 1-3 6-5-2Z"/><path d="M98 145l5-2 2 5-6 1Z"/></g>
+          </g>
+          <g class="scrap" fill="#fffdfa"><path d="M30 180l9-4 4 7-10 3Z"/><path d="M58 187l7-4 5 5-9 2Z"/><path d="M150 186l8-5 5 6-9 3Z"/></g>
+        </svg>
+      </button>
+    </div>
+  </div>
+</main>
+
+<script>
+// Every boop is another bite. The page works without this too.
+const BITES=[['Mmf?','I thought it was a cookie.'],['Nom.','It’s a bit dry, to be honest.'],['Nearly done!','Did you still need this?'],['All gone. Sorry!','Here, have a real cookie.']];
+const pip=document.querySelector('#pip'),art=pip.firstElementChild,say=document.querySelector('#say');
+let bites=0;
+pip.addEventListener('click',()=>{
+  bites=(bites+1)%BITES.length;
+  art.dataset.bites=bites+1;
+  say.firstElementChild.textContent=BITES[bites][0];say.lastElementChild.textContent=BITES[bites][1];
+  pip.classList.remove('hop');void pip.offsetWidth;pip.classList.add('hop');
+});
+</script>
+</body>
+</html>
