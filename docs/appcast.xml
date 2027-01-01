@@ -5,27 +5,19 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>Blobkin</title>
         <sparkle:bundleIdentifier>io.github.hailq.blobkin</sparkle:bundleIdentifier>
         <item>
-            <title>0.16.1</title>
-            <pubDate>Thu, 31 Dec 2026 11:59:01 +0700</pubDate>
-            <link>https://hailq.github.io/blobkin/</link>
-            <sparkle:version>55</sparkle:version>
-            <sparkle:shortVersionString>0.16.1</sparkle:shortVersionString>
+            <title>0.17</title>
+            <pubDate>Sat, 02 Jan 2027 00:14:30 +0700</pubDate>
+            <link>https://blobkin.app/</link>
+            <sparkle:version>67</sparkle:version>
+            <sparkle:shortVersionString>0.17</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **Happy New Year!** Pip blows a horn on New Year’s Eve. On January 1 it wears the year on its hat, with fireworks in the window and a little confetti.
-- **Lunar New Year.** Pip holds a red envelope. Click it for a wish.
-- "Special days" in Outfits switches all of this off.
-
-**New in 0.16, earlier today**
-- **A present and a book of tricks.** After this update, Pip has a box for you. The little book in the window lists everything Pip can do, and "Show me" makes Pip do it.
-- **Long tasks.** When one runs for more than 10 minutes, Pip looks at its watch and tells you. It also asks if you want to look when a task has gone silent. Choose the time, or switch it off, in Settings.
-- **Weather where you are.** Pip can ask macOS for your place, so you don't have to type a city. You can still type one instead.
-- **Sessions on another computer.** When the Claude app runs one over SSH, Pip lists it and tells you when it is finished.
-- **Tidier Settings.** Everything fits without scrolling. "Remove Claude Helper…" moved to the menu of the menu bar icon.
+            <description sparkle:format="markdown"><![CDATA[- **Write Pip a letter.** Tell it what you love, what you miss or what is broken. Right-click Pip and choose "Write a Letter…", or press "Write me" in Settings. Blobkin sends nothing itself: the letter opens in your mail app or as a form on GitHub, and you send it there.
+- **Am I a good blob?** After a week together, Pip asks you once, in a calm moment.
 ]]></description>
-            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.16.1/Blobkin-0.16.1.dmg" length="4180609" type="application/octet-stream" sparkle:edSignature="2OvOfIrfKNVegOx76KGCkX2B27W426rYaBoqP7cmQwCnahDbIKb/G/jx09KDe1pKDAaxxyQ1+Yo/bQ/ibnAyDw=="></enclosure>
+            <enclosure url="https://github.com/hailq/blobkin/releases/download/v0.17/Blobkin-0.17.dmg" length="4392230" type="application/octet-stream" sparkle:edSignature="NvdmV+jTm9utXAQvGyVmLGy9xCIrTaHXgS+SKFo+8nnTjUGtph7+k5KXK+3TeXFl8oTD/RCTX5rKp8bVMqEmDQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ep9thjYOaHqLlXgK8fFdORiELfcSRy+rJQwGIpxBhshtYiUSR4pGxl8UKyxU0fTD/vSe9DaHrlCFpLTM6V/5Cw==
-length: 2323
+edSignature: HsyOVuPIK8bX1dsi1XfXKQztoK72TUw4VhstTiJ1GN1VuCtfox3O/2q3teEfV+LXXUTCXTpAsBpWO7MwPwFACA==
+length: 1599
 -->
