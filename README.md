@@ -70,6 +70,7 @@ To remove it, first right-click its menu bar icon and choose "Remove Claude Help
 
 Blobkin works with files on this Mac. It has no account and no server. It goes online for two things: updates, which start switched on and can be switched off, and weather, only if you want it.
 
+- **Updates**: once a day Blobkin asks blobkin.app for the newest version and adds nothing about you or your sessions. GitHub and Cloudflare, who run the site, see what any web request shows: your IP address and the app's version.
 - **Weather and air quality**, once you allow your location or pick a city. macOS asks you first, and you can say no.
   - With your location: Apple turns it into the name of the place (rounded to about 1 km), and [Open-Meteo](https://open-meteo.com) gets it rounded to about 10 km. It is looked up again every few hours, in case your Mac travels, and only the last place is kept, on this Mac.
   - With a typed city: Open-Meteo gets the name you type and then the city's position.
