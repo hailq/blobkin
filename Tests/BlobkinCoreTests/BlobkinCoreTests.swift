@@ -690,11 +690,44 @@ final class BlobkinCoreTests: XCTestCase {
     func testTricks() {
         XCTAssertEqual(Trick.new(since: "0.15", now: "0.16"), [.watch, .weather, .far])
         XCTAssertEqual(Trick.new(since: "0.9", now: "0.20-preview"), [.watch, .weather, .far], "0.9 is older than 0.16")
-        XCTAssertEqual(Trick.new(since: "0.16", now: "0.17"), []); XCTAssertEqual(Trick.new(since: "0.20-preview", now: "0.16"), [])
+        XCTAssertEqual(Trick.new(since: "0.16", now: "0.17"), [.letter]); XCTAssertEqual(Trick.new(since: "0.20-preview", now: "0.16"), [])
         XCTAssertEqual(Trick.new(since: "0.8", now: "0.15"), [], "not here yet")
         XCTAssertTrue(Trick.newer("1.0", than: "0.99")); XCTAssertFalse(Trick.newer("0.16", than: "0.16.0")); XCTAssertTrue(Trick.newer("0.16.1", than: "0.16"))
         // Room for them in the book and in the bubble.
         for t in Trick.allCases { XCTAssertLessThanOrEqual(t.title.count, 11); XCTAssertLessThanOrEqual(t.text.count, 90); XCTAssertLessThanOrEqual(t.line.count, 80) }
+    }
+
+    func testLetter() throws {
+        let mac = Letter.Details(version: "0.17", mac: "macOS 27.2, Apple silicon")
+        func parts(_ u: URL) -> [String: String] { Dictionary(uniqueKeysWithValues: URLComponents(url: u, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value ?? "") }) }
+        let tricky = "Tôi thích Pip & 100% + #1?\nEin Gruß 🍪 = a/b"
+        var l = Letter(kind: .broken, text: "  \(tricky)\n ", details: mac)
+        XCTAssertTrue(l.mail.absoluteString.hasPrefix("mailto:hello@blobkin.app?subject="))
+        XCTAssertFalse(l.mail.absoluteString.contains("+"), "mail apps would show a plus instead of a space")
+        XCTAssertEqual(parts(l.mail)["body"], tricky.replacingOccurrences(of: "\n", with: "\r\n") + "\r\n\r\nBlobkin 0.17, macOS 27.2, Apple silicon")
+        XCTAssertEqual(parts(l.issue!), ["template": "bug.yml", "what": tricky, "version": "0.17", "mac": "macOS 27.2, Apple silicon"])
+        l.details = nil
+        XCTAssertEqual(l.body, tricky); XCTAssertEqual(parts(l.issue!).count, 2)
+        // Wishes and praise say nothing about the Mac.
+        l = Letter(kind: .wish, text: "A scarf", details: mac)
+        XCTAssertEqual(l.body, "A scarf"); XCTAssertEqual(parts(l.issue!), ["template": "idea.yml", "idea": "A scarf"])
+        l.kind = .love
+        XCTAssertNil(l.issue); XCTAssertEqual(l.body, "A scarf")
+        XCTAssertFalse(Letter(text: " \n ").ready); XCTAssertTrue(l.ready)
+        // GitHub refuses addresses over 8 KB.
+        XCTAssertLessThan(Letter(kind: .wish, text: String(repeating: "🍪", count: 2000)).issue!.absoluteString.utf8.count, 8000)
+        // The fields have to exist in the forms.
+        let forms = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".github/ISSUE_TEMPLATE")
+        let bug = try String(contentsOf: forms.appendingPathComponent("bug.yml")), idea = try String(contentsOf: forms.appendingPathComponent("idea.yml"))
+        for id in ["what", "version", "mac"] { XCTAssertTrue(bug.contains("id: \(id)\n")) }
+        XCTAssertTrue(idea.contains("id: idea\n"))
+    }
+
+    func testOpinion() {
+        XCTAssertFalse(Opinion.open.asks(days: 7, today: t0)); XCTAssertTrue(Opinion.open.asks(days: 8, today: t0))
+        XCTAssertTrue(Opinion.asked(t0).asks(days: 8, today: t0)); XCTAssertFalse(Opinion.asked(t0).asks(days: 9, today: t0 + 24 * hour), "only on one day")
+        XCTAssertFalse(Opinion.answered.asks(days: 100, today: t0))
+        for o in [Opinion.open, .asked(t0), .answered] { XCTAssertEqual(Opinion(o.number), o) }
     }
 
     func testFaraway() throws {

@@ -38,7 +38,7 @@ func refill(_ t: Millis, now: Millis) -> String {
 
 enum Page: String, CaseIterable { case home = "Home", tokens = "Tokens", outfits = "Outfits", stickers = "Stickers", settings = "Settings"
     /// Without a tab: they open from the book in the corner, the menus and the box.
-    case tricks = "Tricks", present = "Present"
+    case tricks = "Tricks", present = "Present", letter = "Letter"
     static let tabs: [Page] = [.home, .tokens, .outfits, .stickers, .settings]
 }
 
@@ -62,15 +62,16 @@ struct BlobkinWindow: View {
 
     private var pages: some View {
         VStack(spacing: 0) {
-            Header(store: store, sky: store.sky, tricks: store.tricks, page: $page, still: still)
+            Header(store: store, sky: store.sky, tricks: store.tricks, post: store.post, page: $page, still: still)
             Group {
                 switch page {
-                case .home: Home(store: store, sky: store.sky, tricks: store.tricks, page: $page)
+                case .home: Home(store: store, sky: store.sky, tricks: store.tricks, post: store.post, page: $page)
                 case .tokens: Tokens(store: store)
                 case .outfits: Outfits(store: store)
                 case .stickers: AlbumPage(store: store, album: store.album, still: still)
-                case .settings: Settings(store: store, sky: store.sky)
+                case .settings: Settings(store: store, sky: store.sky, page: $page)
                 case .tricks: TricksPage(store: store, tricks: store.tricks, page: $page)
+                case .letter: LetterPage(store: store, post: store.post, page: $page)
                 case .present: PresentPage(store: store, page: $page)
                 }
             }
@@ -105,6 +106,7 @@ struct Header: View {
     @ObservedObject var store: Store
     @ObservedObject var sky: Sky
     @ObservedObject var tricks: Tricks
+    @ObservedObject var post: Post
     @Binding var page: Page
     var still: Bool
     @AppStorage(Key.quiet) private var quiet = false
@@ -120,6 +122,7 @@ struct Header: View {
         if dizzy { return ("Whoa…", "Everything is spinning!") }
         if let wish { return ("For you!", wish) }
         if booped != nil { return (LivePip.giggle(boops), "That tickles.") }
+        if page == .letter, store.mood != .wave { return post.ready == nil ? ("A letter? For me?", "I read every word. Twice!") : ("Thank you!", "You made my day.") }
         if store.mood != .wave {
             if store.focus.timer != nil { return ("Shh, focusing", store.focus.leftWords + ". Only questions get through.") }
             if let t = store.focus.finished { return (Focus.doneTitle, Focus.done(t)) }
@@ -207,6 +210,7 @@ struct Home: View {
     @ObservedObject var store: Store
     @ObservedObject var sky: Sky
     @ObservedObject var tricks: Tricks
+    @ObservedObject var post: Post
     @Binding var page: Page
     @AppStorage(Key.notify) private var notify = false
     @AppStorage(Key.askedNotify) private var asked = false
@@ -286,6 +290,7 @@ struct Home: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Look.butter, in: RoundedRectangle(cornerRadius: 16))
                     }
+                    else if store.asksOpinion { OpinionCard(post: post, page: $page) }
                     if let v = store.updates.ready {
                         HStack {
                             VStack(alignment: .leading, spacing: 1) {
@@ -506,6 +511,7 @@ struct Tokens: View {
 struct Settings: View {
     @ObservedObject var store: Store
     @ObservedObject var sky: Sky
+    @Binding var page: Page
     @AppStorage(Key.pet) private var pet = false
     @AppStorage(Key.exact) private var exact = false
     @AppStorage(Key.quiet) private var quiet = false
@@ -549,14 +555,15 @@ struct Settings: View {
             .calmScroll()
             // Always in sight, whatever the page above needs.
             HStack(spacing: 8) {
-                Link(destination: URL(string: "https://github.com/hailq/blobkin")!) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "star.fill").font(.system(size: 11, weight: .bold))
-                        Text("Star Blobkin on GitHub").font(.pip(13, .semibold))
+                StarLink(text: "Star on GitHub")
+                Button { page = .letter } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "envelope.fill").font(.system(size: 11, weight: .bold))
+                        Text("Write me").font(.pip(13, .semibold))
                     }
-                    .foregroundStyle(Color(0x43203f)).frame(maxWidth: .infinity, minHeight: 28).background(Color(0xffd166), in: Capsule()).contentShape(Capsule())
+                    .padding(.horizontal, 11).frame(minHeight: 28).foregroundStyle(Look.ink).background(Look.lilac, in: Capsule()).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).help("Do you like Pip? A star helps others find it")
+                .buttonStyle(.plain).help("Tell me what you love, miss, or found broken").accessibilityLabel("Write me a letter")
                 Pill("Quit") { NSApp.terminate(nil) }.help("Quit Blobkin").accessibilityLabel("Quit Blobkin")
             }
             .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 8)

@@ -17,6 +17,8 @@ How to build it, try every mood, and make a release. What Blobkin does is in the
     swift run Blobkin --demo happy --long -pet YES --selfie pet.png --shoo long   # a task that takes long; also silent, many
     swift run Blobkin --demo happy --present -welcome 9 -pet YES --selfie pet.png --shoo wait/box   # the present after an update; try-edge shows a trick, --tricks boop,shake are known
     swift run Blobkin --demo happy --every-row --look light --selfie settings.png --click 290,20   # Settings with every row; --look dark, --helper on, off or other, --updates on or off
+    swift run Blobkin --demo happy --page letter --kind broken --letter "Oops" --selfie letter.png   # a letter: love, wish, broken. The demo prints the address instead of opening it
+    swift run Blobkin --demo happy --opinion --days 10 -pet YES --selfie pet.png --shoo wait   # "Am I a good blob?"
     swift run Blobkin --dump          # what Blobkin sees, as JSON
 
 ## Where the data comes from

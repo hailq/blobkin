@@ -3,7 +3,7 @@ import Foundation
 /// Everything Pip can do, for its book of tricks and for the present after an update.
 /// A new feature needs one case here, with the version it came with.
 public enum Trick: String, CaseIterable, Identifiable, Sendable {
-    case boop, shake, edge, cookie, focus, workout, mute, watch, weather, far
+    case boop, shake, edge, cookie, focus, workout, mute, watch, weather, far, letter
     public var id: String { rawValue }
 
     public var title: String {
@@ -18,6 +18,7 @@ public enum Trick: String, CaseIterable, Identifiable, Sendable {
         case .watch: "Long tasks"
         case .weather: "Weather"
         case .far: "Far away"
+        case .letter: "Write me"
         }
     }
     public var text: String {
@@ -32,6 +33,7 @@ public enum Trick: String, CaseIterable, Identifiable, Sendable {
         case .watch: "When a task takes long, I look at my watch and tell you. You choose when in Settings."
         case .weather: "I dress for the weather where you are. Rain? Umbrella!"
         case .far: "When the Claude app works on another computer, I keep an eye on that session, too."
+        case .letter: "Love something? Miss something? Write a letter, and it goes to the person who makes me."
         }
     }
     /// What Pip says while it shows the trick.
@@ -47,10 +49,11 @@ public enum Trick: String, CaseIterable, Identifiable, Sendable {
         case .watch: "Still at it! That’s what I say when a task takes long."
         case .weather: "I’m dressed for the weather outside."
         case .far: "Sessions on another computer are in my list, too. I tell you when they finish."
+        case .letter: "A letter? For me?"
         }
     }
     /// The version it came with. Nil for tricks from before the present was invented.
-    var since: String? { switch self { case .watch, .weather, .far: "0.16"; default: nil } }
+    var since: String? { switch self { case .watch, .weather, .far: "0.16"; case .letter: "0.17"; default: nil } }
     /// Whoever has this sticker has done it already.
     public var sticker: Sticker? { switch self { case .boop: .boop; case .shake: .shoo; case .edge: .peek; case .cookie: .cookie; case .focus: .focus; case .workout: .sweat; default: nil } }
 

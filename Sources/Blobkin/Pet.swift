@@ -128,6 +128,7 @@ final class Pet: NSObject {
         grow()
         shrink()
         stick()
+        wonder()
         speak()
     }
 
@@ -138,6 +139,16 @@ final class Pet: NSObject {
         store.album.told()
         say(Say(title: n.title, text: n.text, button: "Open the album"), for: 10)
     }
+
+    /// "Am I a good blob?" Once. Whoever does not answer finds the question in the window for the rest of the day.
+    private func wonder() {
+        guard store.post.opinion == .open, store.asksOpinion, question == nil, talk == nil, words == nil, !peeks, !travelling, !carried, treat == nil, act == nil, !visiting, !dizzy,
+              !UserDefaults.standard.bool(forKey: Key.quiet), Self.idle < Absence.back else { return }
+        store.post.asked()
+        say(Say(title: Post.question, text: "You’ve known me for a while now.", button: Post.yes, also: Post.soSo), for: 20)
+    }
+    /// A preview's menu item.
+    @objc private func rehearseQuestion() { store.post.rehearse(); if talk != nil { quiet() }; update() }
 
     /// Seconds since the last key or movement. Tests decide it themselves.
     static var pretendIdle = 0.0
@@ -392,6 +403,7 @@ final class Pet: NSObject {
             let view = NSHostingView(rootView: Bubble(say: w) { [weak self] pressed in
                 guard let self else { return }
                 self.quiet()
+                if pressed == Post.yes || pressed == Post.soSo { self.store.post.answer(good: pressed == Post.yes); self.goTo(.letter); return }
                 if w.watch, pressed == "Got it" { return } // the work goes on, so its line stays
                 guard let s = w.session else { if pressed == "Got it" { store.focus.putAway() } else if pressed == "What’s new?" { store.updates.check() } else { self.goTo(pressed == "Open the album" ? .stickers : pressed == "Open it" ? .present : .home) }; return }
                 if pressed == "Show me" { store.show(s) } else { store.dismiss(s) }
@@ -660,6 +672,8 @@ final class Pet: NSObject {
         if !peeks { m.addItem(withTitle: "Move Over", action: #selector(moveOver), keyEquivalent: "").target = self }
         if !peeks { m.addItem(withTitle: treat == nil ? "Give a Cookie" : "Put the Cookie Away", action: #selector(cookie), keyEquivalent: "").target = self }
         m.addItem(withTitle: "What Can You Do?", action: #selector(openBook), keyEquivalent: "").target = self
+        m.addItem(withTitle: "Write a Letter…", action: #selector(write), keyEquivalent: "").target = self
+        if Gym.preview { m.addItem(withTitle: "Ask “\(Post.question)” (Preview)", action: #selector(rehearseQuestion), keyEquivalent: "").target = self }
         m.addItem(withTitle: "Hide from the Desktop", action: #selector(hide), keyEquivalent: "").target = self
         return m
     }
@@ -668,6 +682,7 @@ final class Pet: NSObject {
     /// Stickers are for what people do, not for what Pip shows by itself.
     private func earn(_ s: Sticker) { if !staged { store.album.add(s) } }
     @objc private func openBook() { goTo(.tricks) }
+    @objc private func write() { goTo(.letter) }
 
     /// Shows a trick from the book. A Pip that lives inside comes out for it and goes back in, and a hidden one hides again.
     func perform(_ t: Trick) {

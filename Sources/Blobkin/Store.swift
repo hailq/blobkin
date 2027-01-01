@@ -8,7 +8,7 @@ enum Key {
     static let coat = "coat", exact = "exact", quiet = "quiet", notify = "notify", name = "name"
     static let focus = "focus", askedNotify = "askedNotify", helperNo = "helperNo", helperNoAt = "helperNoAt", wantsUpdates = "wantsUpdates", updatesDecided = "updatesDecided"
     static let friend = "friend", hat = "hat", dressUp = "dressUp", greeted = "greeted", confetti = "confetti", born = "born", city = "city", askedPlace = "askedPlace", pet = "pet", petX = "petX", petY = "petY", petEdge = "petEdge", drags = "drags", askedPet = "askedPet", muscle = "muscle", build = "build", muted = "muted", hinted = "hinted", longTasks = "longTasks", album = "album", friendsMet = "friendsMet"
-    static let tricks = "tricks", present = "present", presentOffered = "presentOffered", version = "version"
+    static let tricks = "tricks", present = "present", presentOffered = "presentOffered", version = "version", opinion = "opinion"
     /// `drags` once someone knows how to shoo Pip.
     static let knowsShaking = 9
     /// The step of the first run, past the last one when it is over.
@@ -28,7 +28,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     @Published var notificationsBlocked = false
     var onChange: () -> Void = {}
 
-    let sky: Sky, focus: Focus, updates: Updates, gym: Gym, album: Album, free: FreeTime, tricks: Tricks
+    let sky: Sky, focus: Focus, updates: Updates, gym: Gym, album: Album, free: FreeTime, tricks: Tricks, post: Post
     /// Projects someone does not want to hear about.
     @Published private(set) var muted: [String]
     private var runs = LongRuns(), pretended = 0.0
@@ -59,6 +59,7 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         album = Album(keep: demo == nil, some: stickers)
         free = FreeTime()
         tricks = Tricks(keep: demo == nil)
+        post = Post(keep: demo == nil)
         muted = option("--muted").map { [$0] } ?? (demo == nil ? UserDefaults.standard.stringArray(forKey: Key.muted) ?? [] : [])
         super.init()
         snapshot = demo
@@ -142,6 +143,11 @@ final class Store: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     func longNews() -> LongRuns.News? { runs.news(heard, first: Double(Self.longTasks) * minute) }
     var isDemo: Bool { demo != nil }
     var hasCodex: Bool { FileManager.default.fileExists(atPath: (places.codex as NSString).deletingLastPathComponent) }
+    /// Whether Pip may ask now if it does a good job: only in a calm moment, and not while someone is just starting or unpacking.
+    var asksOpinion: Bool {
+        guard [.happy, .cheer].contains(mood), waiting == 0, focus.timer == nil, focus.finished == nil, tricks.present.isEmpty, Welcome.over(UserDefaults.standard.integer(forKey: Key.welcome)) || isDemo else { return false }
+        return post.asks && (isDemo || post.rehearsed || Date().timeIntervalSince1970 * 1000 - started > 30 * minute)
+    }
     /// Without any notes Pip cannot hear questions, so it offers its helper.
     var offerHelper: Bool { helperOn == false && !(isDemo ? option("--helper") == "other" : places.hasCockpit) }
     /// "Only a few Claude cookies left."

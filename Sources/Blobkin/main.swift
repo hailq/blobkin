@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Opens the real window, saves a picture of it and quits. For checking a build without touching the screen.
     private func selfie(_ file: String, after seconds: Double) {
-        toggle()
+        flip(beside: nil, on: option("--page").flatMap { p in (Page.tabs + [.tricks, .present, .letter]).first { $0.rawValue.lowercased() == p } } ?? .home)
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
             if panel == nil { toggle() }
             // Clicks at x,y from the window's bottom left corner, through the same queue as real ones.
@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
                         guard let b = pet.bubble else { print("no bubble"); return }
                         for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                            NSEvent.mouseEvent(with: t, location: CGPoint(x: b.frame.width * (pet.twoButtons ? c == "also" ? 0.7 : 0.35 : 0.5), y: 28), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: b.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map { NSApp.postEvent($0, atStart: false) }
+                            NSEvent.mouseEvent(with: t, location: CGPoint(x: b.frame.width * (pet.twoButtons ? c == "also" ? 0.7 : 0.28 : 0.5), y: 28), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: b.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map { NSApp.postEvent($0, atStart: false) }
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in print("after the button: \(pet.saying ?? "nothing"), \(store.mood)") }
                     }
@@ -252,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.addItem(withTitle: "Open Blobkin", action: #selector(openFromMenu), keyEquivalent: "").target = self
         store.focus.addItems(to: m)
         m.addItem(withTitle: "What Can You Do?", action: #selector(openBook), keyEquivalent: "").target = self
+        m.addItem(withTitle: "Write a Letter…", action: #selector(write), keyEquivalent: "").target = self
         m.addItem(.separator())
         store.addHelperItem(to: m)
         store.updates.addItem(to: m)
@@ -261,6 +262,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openFromMenu() { closedAt = .distantPast; if panel == nil { toggle() } }
 
     @objc private func openBook() { closedAt = .distantPast; flip(beside: nil, on: .tricks) }
+
+    @objc private func write() { closedAt = .distantPast; flip(beside: nil, on: .letter) }
 
     @objc private func toggle() { flip(beside: nil) }
 
