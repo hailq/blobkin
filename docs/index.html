@@ -95,13 +95,27 @@ legend{padding:0;font-weight:700;margin-bottom:9px}
 .after{margin-top:26px;color:var(--soft)}
 code{font:.92em ui-monospace,Menlo,monospace;background:var(--tile);border-radius:6px;padding:.1em .35em}
 .quiet code{background:var(--page)}
-footer{padding:36px 0 48px;color:var(--soft);font-size:.98rem;border-top:1px solid var(--line)}
+.follow{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(var(--sky1),var(--sky2));padding-bottom:clamp(40px,5vw,64px)}
+.follow .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.follow .hills{height:38%}
+.follow p.ask{font-size:1.15rem;max-width:27em;margin:16px 0 28px}
+.social{list-style:none;padding:0;display:grid;gap:12px;max-width:430px}
+.social a{display:grid;grid-template-columns:30px 1fr auto;gap:18px;align-items:center;min-height:72px;padding:10px 24px;border-radius:24px;background:var(--card);text-decoration:none;transition:transform .15s}
+.social a:hover,.social a.on{transform:translateX(8px)}.social a:active{transform:scale(.98)}
+.social svg{width:30px;height:30px}
+.social b{display:block;font-size:1.1rem;line-height:1.3}.social span{display:block;color:var(--soft);font-size:1rem;line-height:1.35}
+.social i{font-style:normal;font-weight:700;color:var(--hot)}
+.follow .stage>div:last-child{width:min(340px,72vw)}
+footer{padding:36px 0 48px;color:var(--soft);font-size:.98rem}
 footer .wrap{display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-between}
 footer p{max-width:44em}
 
 @media (max-width:900px){
   .hero .wrap{grid-template-columns:1fr;padding:104px 0 28px;gap:36px;min-height:0}
   .stage button{width:min(290px,72vw)}
+  .follow .wrap{grid-template-columns:1fr}
+  .social{max-width:none}.social a:hover,.social a.on{transform:none}
+  .follow .stage>div:last-child{width:min(250px,64vw)}
   .hero .sun{width:72px;height:72px;top:84px;right:-12px}
   .faces,.can{grid-template-columns:1fr 1fr}
   .play,.quiet .wrap,.install .wrap{grid-template-columns:1fr;gap:32px}
@@ -120,6 +134,7 @@ footer p{max-width:44em}
   .live .all{animation:bob 2.4s ease-in-out infinite;transform-origin:100px 178px}
   .live .nap .all,.live.nap .all{animation:breathe 3.4s ease-in-out infinite}
   .live .cheer .all{animation:jump .9s ease-in-out infinite}
+  .live .lift .all{animation:press 1.5s ease-in-out infinite}
   .live .eyes{animation:blink 4.6s infinite;transform-origin:100px 104px}
   .live .wavy{animation:wave .8s ease-in-out infinite alternate;transform-origin:160px 122px}
   .live .tail{animation:tail 1.6s ease-in-out infinite alternate;transform-origin:160px 160px}
@@ -131,6 +146,7 @@ footer p{max-width:44em}
 @keyframes bob{50%{transform:translateY(-6px)}}
 @keyframes breathe{50%{transform:scale(1.04,.95)}}
 @keyframes jump{0%,100%{transform:none}50%{transform:translateY(-24px) scale(.97,1.04)}}
+@keyframes press{0%,100%{transform:scale(1.07,.84)}45%,65%{transform:none}}
 @keyframes blink{0%,95%,100%{transform:none}97%{transform:scaleY(.1)}}
 @keyframes wave{from{transform:none}to{transform:rotate(24deg)}}
 @keyframes tail{from{transform:rotate(-5deg)}to{transform:rotate(8deg)}}
@@ -142,7 +158,7 @@ footer p{max-width:44em}
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#top"><img src="icon.png" alt="" width="36" height="36">Blobkin</a>
-  <nav aria-label="Main"><a href="#install">Install</a><a href="https://github.com/hailq/blobkin">GitHub</a></nav>
+  <nav aria-label="Main"><a href="#install">Install</a><a href="#follow">Follow Pip</a><a href="https://github.com/hailq/blobkin">GitHub</a></nav>
 </div></header>
 
 <main id="top">
@@ -237,11 +253,25 @@ footer p{max-width:44em}
     <p class="after">Unless you switch it off, Blobkin looks for a new version once a day and installs it only after your click. All versions are on <a href="https://github.com/hailq/blobkin/releases">GitHub</a>. To remove Blobkin, right-click its menu bar icon and choose “Remove Claude Helper…”, then delete the app.</p>
   </div>
 </div></section>
+
+<section class="follow" id="follow">
+  <svg class="hills" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 48Q40 -10 100 50V100H0Z" fill="var(--hill1)"/><path d="M0 76Q42 46 100 66V100H0Z" fill="var(--hill2)"/></svg>
+  <div class="wrap">
+  <div>
+    <h2>What should Pip train next?</h2>
+    <p class="ask">Pip lifts, runs and rides while your AI works. Follow along, and tell it what to try next.</p>
+    <ul class="social">
+      <li><a href="https://www.instagram.com/blobkinapp/" rel="me" data-s="instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/><circle cx="17.6" cy="6.4" r="1.4" fill="currentColor" stroke="none"/></svg><div><b>Instagram</b><span>Outfits and pictures</span></div><i>Follow</i></a></li>
+      <li><a href="https://www.tiktok.com/@blobkinapp" rel="me" data-s="tiktok"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg><div><b>TikTok</b><span>Tiny workout videos</span></div><i>Follow</i></a></li>
+      <li><a href="https://www.threads.com/@blobkinapp" rel="me" data-s="threads"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.321 6.016c-.27-.18-1.166-.802-1.166-.802.756-1.081 1.753-1.502 3.132-1.502.975 0 1.803.327 2.394.948s.928 1.509 1.005 2.644q.492.207.905.484c1.109.745 1.719 1.86 1.719 3.137 0 2.716-2.226 5.075-6.256 5.075C4.594 16 1 13.987 1 7.994 1 2.034 4.482 0 8.044 0 9.69 0 13.55.243 15 5.036l-1.36.353C12.516 1.974 10.163 1.43 8.006 1.43c-3.565 0-5.582 2.171-5.582 6.79 0 4.143 2.254 6.343 5.63 6.343 2.777 0 4.847-1.443 4.847-3.556 0-1.438-1.208-2.127-1.27-2.127-.236 1.234-.868 3.31-3.644 3.31-1.618 0-3.013-1.118-3.013-2.582 0-2.09 1.984-2.847 3.55-2.847.586 0 1.294.04 1.663.114 0-.637-.54-1.728-1.9-1.728-1.25 0-1.566.405-1.967.868ZM8.716 8.19c-2.04 0-2.304.87-2.304 1.416 0 .878 1.043 1.168 1.6 1.168 1.02 0 2.067-.282 2.232-2.423a6.2 6.2 0 0 0-1.528-.161"/></svg><div><b>Threads</b><span>Polls and cookie talk</span></div><i>Follow</i></a></li>
+    </ul>
+  </div>
+  <div class="stage"><div class="say" id="call"></div><div class="live" id="fan"></div></div>
+</div></section>
 </main>
 
 <footer><div class="wrap">
   <p>Blobkin is an independent project by Hai Luong. It is not made or endorsed by Anthropic or OpenAI.</p>
-  <p>Follow Pip on <a href="https://www.instagram.com/blobkinapp/" rel="me">Instagram</a> and <a href="https://www.tiktok.com/@blobkinapp" rel="me">TikTok</a></p>
   <p><a href="https://github.com/hailq/blobkin/blob/main/LICENSE">MIT license</a></p>
 </div></footer>
 
@@ -254,19 +284,19 @@ function pip(o={}){
   const body={blob:'M100 34C146 34 172 74 172 118C172 160 146 178 100 178S28 160 28 118C28 74 54 34 100 34Z',cat:'M100 46C146 46 170 80 170 120C170 162 144 178 100 178S30 162 30 120C30 80 54 46 100 46Z',robot:'M62 44H138Q168 44 168 74V146Q168 178 136 178H64Q32 178 32 146V74Q32 44 62 44Z'}[ch];
   const back=ch==='cat'?`<path class="tail" d="M154 162Q200 160 190 118" stroke="${d}" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M40 84L42 26L84 54Z" fill="${b}" stroke="${b}" stroke-width="10" stroke-linejoin="round"/><path d="M160 84L158 26L116 54Z" fill="${d}" stroke="${d}" stroke-width="10" stroke-linejoin="round"/><path d="M50 66L51 42L68 54Z" fill="#ffb3c4"/>`:ch==='robot'&&(hat==='none'||hat==='flower')?`<path d="M100 46V22" stroke="${d}" stroke-width="7"/><circle cx="100" cy="17" r="10" fill="#ff7a9c"/>`:'';
   const arm=(x1,y1,x2,y2,c='')=>`<path class="${c}" d="M${x1} ${y1}Q${(x1+x2)/2+(x2>100?8:-8)} ${(y1+y2)/2+8} ${x2} ${y2}" stroke="${x1<100?b:d}" stroke-width="17" stroke-linecap="round" fill="none"/>`;
-  const arms={wave:arm(38,130,18,150)+arm(160,122,188,72,'wavy'),cheer:arm(40,118,14,68)+arm(160,118,186,68),nap:'',focus:''}[m]??arm(38,130,18,152)+arm(162,130,182,152);
+  const arms={wave:arm(38,130,18,150)+arm(160,122,188,72,'wavy'),cheer:arm(40,118,14,68)+arm(160,118,186,68),lift:`<path d="M-4 4H204" stroke="#b9a8d8" stroke-width="7" stroke-linecap="round"/><path d="M8-16V24M192-16V24" stroke="#e8718f" stroke-width="15" stroke-linecap="round"/><path d="M-6-8V16M206-8V16" stroke="#b43a5f" stroke-width="11" stroke-linecap="round"/>`+arm(40,112,40,6)+arm(160,112,160,6),nap:'',focus:''}[m]??arm(38,130,18,152)+arm(162,130,182,152);
   const face=ch==='robot'?`<rect x="48" y="72" width="104" height="72" rx="24" fill="#3a1c38"/>`:'',f=ch==='robot'?'#c9fff0':k;
   const eye=(x,y=102,r=9)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/><circle cx="${x-3}" cy="${y-3}" r="3" fill="${ch==='robot'?'#3a1c38':'#fff'}"/>`,arc=(x,s)=>`<path d="M${x-10} 104q10 ${s} 20 0" stroke="${f}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
   const mouth=p=>`<path d="${p}" stroke="${f}" stroke-width="5.5" fill="none" stroke-linecap="round"/>`;
   const look={happy:`<g class="eyes">${eye(76)+eye(124)}</g>${mouth('M88 119q12 12 24 0')}`,focus:`<g class="eyes">${eye(76,106,7)+eye(124,106,7)}</g><g fill="none" stroke="${ch==='robot'?'#ffd166':k}" stroke-width="5"><circle cx="76" cy="104" r="18"/><circle cx="124" cy="104" r="18"/><path d="M94 101q6-4 12 0"/></g>${mouth('M95 130h10')}`,
-    wave:`<g class="eyes">${eye(76,98,10)+eye(124,98,10)}</g><ellipse cx="100" cy="123" rx="9" ry="10" fill="${f}"/>`,cheer:arc(76,-15)+arc(124,-15)+`<path d="M84 114h32q-3 20-16 20t-16-20Z" fill="${f}"/>`,peck:`<g class="eyes">${eye(76)+eye(124)}</g>${mouth('M86 124q5-7 10 0t10 0t8-2')}<path d="M150 58q14 18 0 22q-14-4 0-22Z" fill="#6fb6f2"/>`,nap:arc(76,10)+arc(124,10)+mouth('M95 124q5 5 10 0')}[m];
+    wave:`<g class="eyes">${eye(76,98,10)+eye(124,98,10)}</g><ellipse cx="100" cy="123" rx="9" ry="10" fill="${f}"/>`,cheer:arc(76,-15)+arc(124,-15)+`<path d="M84 114h32q-3 20-16 20t-16-20Z" fill="${f}"/>`,peck:`<g class="eyes">${eye(76)+eye(124)}</g>${mouth('M86 124q5-7 10 0t10 0t8-2')}<path d="M150 58q14 18 0 22q-14-4 0-22Z" fill="#6fb6f2"/>`,lift:`<g class="eyes">${eye(76)+eye(124)}</g>${mouth('M86 124q5-7 10 0t10 0t8-2')}`,nap:arc(76,10)+arc(124,10)+mouth('M95 124q5 5 10 0')}[m];
   const blush=ch==='robot'?'':'<ellipse cx="56" cy="122" rx="10" ry="7" fill="#ff7a9c" opacity=".55"/><ellipse cx="144" cy="122" rx="10" ry="7" fill="#ff7a9c" opacity=".55"/>';
   const whisk=ch==='cat'?`<path d="M40 112l-22-5M40 124l-22 3M160 112l22-5M160 124l22 3" stroke="${k}" stroke-width="3" stroke-linecap="round"/>`:'';
   const H={flower:'<g transform="translate(142 50)"><g fill="#fff"><circle cy="-12" r="9"/><circle cx="11" cy="-4" r="9"/><circle cx="7" cy="9" r="9"/><circle cx="-7" cy="9" r="9"/><circle cx="-11" cy="-4" r="9"/></g><circle r="8" fill="#ffb52e"/></g>',beanie:'<path d="M48 60Q52 14 100 14T152 60Z" fill="#ef6f8f"/><path d="M118 17Q148 26 152 60H128Q130 34 118 17Z" fill="#c94e70"/><rect x="40" y="52" width="120" height="19" rx="9" fill="#fff3ec"/><circle cx="100" cy="13" r="12" fill="#fff3ec"/>',party:'<path d="M66 52L104 -8L136 50Q100 64 66 52Z" fill="#7f78dd"/><path d="M104 -8L136 50Q126 55 116 56Z" fill="#5f57bd"/><circle cx="92" cy="38" r="6" fill="#ffd166"/><circle cx="108" cy="20" r="5" fill="#ff9db5"/><circle cx="104" cy="-8" r="9" fill="#ffd166"/>',crown:'<path d="M58 52L54 12L80 32L100 4L120 32L146 12L142 52Q100 64 58 52Z" fill="#ffc53d" stroke="#e39a12" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="42" r="6" fill="#ef6f8f"/>',wizard:'<path d="M60 50Q86 20 92 -14Q118 4 140 50Z" fill="#4b5fc4"/><ellipse cx="100" cy="52" rx="68" ry="13" fill="#3a4aa6"/><path d="M100 18l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1Z" fill="#ffd166"/>'}[hat]??'';
   const wear=w==='rain'?`<path d="M182 160V26" stroke="#7a4a68" stroke-width="6" stroke-linecap="round"/><path d="M84 30Q96 -26 160 -20T214 44Q198 30 182 40Q160 22 138 32Q112 18 84 30Z" fill="#ef6f8f"/><path d="M160 -20Q218 -14 214 44Q198 30 182 40Q186 0 160 -20Z" fill="#c94e70"/>`:w==='snow'?'<path d="M36 142Q100 172 164 142L166 158Q100 188 34 158Z" fill="#ef6f8f"/><path d="M126 160l6 30h20l-8-34Z" fill="#c94e70"/>':w==='sun'&&m==='happy'?`${ch==='robot'?'<g fill="none" stroke="#ffd166" stroke-width="5"><path d="M50 100h100"/><rect x="55" y="88" width="40" height="27" rx="12"/><rect x="105" y="88" width="40" height="27" rx="12"/></g>':''}<g fill="#3a1c38"><rect x="55" y="88" width="40" height="27" rx="12"/><rect x="105" y="88" width="40" height="27" rx="12"/><path d="M92 94h16v6H92z"/></g><path d="M63 95l10-3M113 95l10-3" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`:w==='smog'?'<path d="M31 108Q46 110 62 116M169 108Q154 110 138 116M36 146Q48 146 64 138M164 146Q152 146 136 138" stroke="#dcecf7" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M60 114Q100 104 140 114V132Q136 146 100 150Q64 146 60 132Z" fill="#f4fafe"/><path d="M124 110Q134 112 140 114V132Q138 142 116 148Q128 132 124 110Z" fill="#cfe3f1"/><path d="M72 124Q100 118 128 124M72 134Q100 130 128 134" stroke="#b9d3e6" stroke-width="2.5" fill="none" stroke-linecap="round"/>':'';
   const lap=m==='focus'?`<path d="M54 134H146L152 180H48Z" fill="#fff3ec"/><path d="M118 134H146L152 180H124Z" fill="#ecd3cf"/><circle cx="100" cy="157" r="6" fill="#ff9db5"/><ellipse cx="50" cy="168" rx="13" ry="10" fill="${b}"/><ellipse cx="150" cy="168" rx="13" ry="10" fill="${d}"/>`:'';
   const zz=nap?`<path class="zz" d="M158 40h16l-16 18h16" stroke="currentColor" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path class="zz" d="M182 12h13l-13 15h13" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'';
-  return `<svg class="${m}" viewBox="-10 -28 230 220" aria-hidden="true"><ellipse cx="100" cy="181" rx="66" ry="7" fill="#43203f" opacity=".16"/><g class="all"><g${nap?' transform="translate(-10 52) scale(1.1 .71)"':''}>${back}${m==='wave'||m==='cheer'?'':arms}<clipPath id="${id}"><path d="${body}"/></clipPath><path d="${body}" fill="${b}"/><g clip-path="url(#${id})"><path d="M126 20Q170 110 112 190H200V20Z" fill="${d}" opacity=".5"/><ellipse cx="68" cy="58" rx="20" ry="9" fill="${l}" transform="rotate(-28 68 58)"/></g>${m==='wave'||m==='cheer'?arms:''}${face}${blush}${whisk}${look}${H}${lap}${wear}</g></g>${zz}</svg>`;
+  return `<svg class="${m}" viewBox="-10 -28 230 220" aria-hidden="true"><ellipse cx="100" cy="181" rx="66" ry="7" fill="#43203f" opacity=".16"/><g class="all"><g${nap?' transform="translate(-10 52) scale(1.1 .71)"':''}>${back}${['wave','cheer','lift'].includes(m)?'':arms}<clipPath id="${id}"><path d="${body}"/></clipPath><path d="${body}" fill="${b}"/><g clip-path="url(#${id})"><path d="M126 20Q170 110 112 190H200V20Z" fill="${d}" opacity=".5"/><ellipse cx="68" cy="58" rx="20" ry="9" fill="${l}" transform="rotate(-28 68 58)"/></g>${['wave','cheer','lift'].includes(m)?arms:''}${face}${blush}${whisk}${look}${H}${lap}${wear}</g></g>${zz}</svg>`;
 }
 const $=(s)=>document.querySelector(s), calm=matchMedia('(prefers-reduced-motion: reduce)');
 document.querySelectorAll('#faces li').forEach((li)=>{const d=document.createElement('div');d.className='live';d.innerHTML=pip({mood:li.dataset.m});li.prepend(d)});
@@ -300,7 +330,13 @@ function hero(){$('#hero').innerHTML=pip({mood:DAY[day][0],char:me.char,color:me
 function talk(a,b){$('#say').innerHTML=`<b>${a}</b><span>${b}</span>`}
 function next(step=1){day=(day+step)%DAY.length;hero();talk(DAY[day][1],DAY[day][2]);clearTimeout(timer);if(!calm.matches)timer=setTimeout(next,5000)}
 $('#hero').addEventListener('click',()=>{const h=$('#hero');day=3;hero();h.classList.remove('hop');void h.offsetWidth;h.classList.add('hop');talk(GIGGLES[boops++%4],'That tickles.');clearTimeout(timer);timer=setTimeout(()=>next(calm.matches?0:1),2400)});
-dress();next(0);
+
+// At the end, Pip shows what each place is for.
+const FANS={instagram:[{mood:'happy',hat:'crown'},'Is this my good side?','Trick question. All of them.'],tiktok:[{mood:'lift'},'One more rep!','You are filming, right?'],threads:[{mood:'wave'},'Over here!','I have a question for you.']};
+const fans=[...document.querySelectorAll('.social a')];let fan=0,turn;
+function show(i,hold){fan=i;const [o,a,b]=FANS[fans[i].dataset.s];$('#fan').innerHTML=pip(o);$('#call').innerHTML=`<b>${a}</b><span>${b}</span>`;fans.forEach((f,j)=>f.classList.toggle('on',j===i));clearTimeout(turn);if(!hold&&!calm.matches)turn=setTimeout(()=>show((i+1)%3),4500)}
+fans.forEach((f,i)=>{for(const e of ['mouseenter','focus'])f.addEventListener(e,()=>show(i,true));for(const e of ['mouseleave','blur'])f.addEventListener(e,()=>show(i))});
+dress();next(0);show(1);
 </script>
 </body>
 </html>

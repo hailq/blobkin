@@ -91,11 +91,25 @@ Claude Code's own logs do not say when it is waiting for an answer, so Blobkin o
 
 </details>
 
+<div align="center">
+
+<img src="docs/follow/pip.svg" width="170" alt="Pip lifts a barbell">
+
+### What should Pip train next?
+
+Follow along, and tell Pip what to try.
+
+<a href="https://www.instagram.com/blobkinapp/"><img src="docs/follow/instagram.svg" height="48" alt="Instagram"></a>&nbsp;
+<a href="https://www.tiktok.com/@blobkinapp"><img src="docs/follow/tiktok.svg" height="48" alt="TikTok"></a>&nbsp;
+<a href="https://www.threads.com/@blobkinapp"><img src="docs/follow/threads.svg" height="48" alt="Threads"></a>
+
+</div>
+
 ## Take part
 
 Ideas, bugs and drawings are welcome. [Tell Pip what you think](https://github.com/hailq/blobkin/issues/new/choose), or read [CONTRIBUTING.md](CONTRIBUTING.md) to build it yourself.
 
-If Pip makes you smile, a star helps other people find it. You can also follow Pip on [Instagram](https://www.instagram.com/blobkinapp/) and [TikTok](https://www.tiktok.com/@blobkinapp).
+If Pip makes you smile, a star helps other people find it.
 
 ## License
 
