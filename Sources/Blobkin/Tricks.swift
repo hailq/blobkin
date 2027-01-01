@@ -12,13 +12,13 @@ final class Tricks: ObservableObject {
     private let keep: Bool
     var onChange: () -> Void = {}, onShow: (Trick) -> Void = { _ in }
 
-    /// Tests: --tricks boop,shake are known, and --present for an update from 0.15.
+    /// Tests: --tricks boop,shake are known, and --present for an update from 0.16.
     init(keep: Bool) {
         self.keep = keep
         let u = UserDefaults.standard
         guard keep else {
             known = Set((option("--tricks") ?? "").split(separator: ",").compactMap { Trick(rawValue: String($0)) })
-            if args.contains("--present") { present = Trick.new(since: "0.15", now: "0.16") }
+            if args.contains("--present") { present = Trick.new(since: "0.16", now: "0.17") }
             return
         }
         known = Set((u.stringArray(forKey: Key.tricks) ?? []).compactMap(Trick.init))
@@ -74,6 +74,7 @@ struct TrickPicture: View {
         case .watch: 0xf7b08a
         case .weather: 0xa9d8f7
         case .far: 0xcfc2ff
+        case .letter: 0xbfe0ff
         }
     }
     private var symbol: String? {
@@ -89,6 +90,7 @@ struct TrickPicture: View {
         case .workout: b.mood = .focus; b.workout = .lift; b.time = 0.6
         case .watch: b.watch = true
         case .weather: b.weather = Weather(kind: .rain, celsius: 12, day: true, at: Date())
+        case .letter: b.mood = .wave
         case .shake, .mute, .far: break
         }
         return b
@@ -97,6 +99,7 @@ struct TrickPicture: View {
         Canvas { g, s in
             let shift = trick == .edge ? s.width * 0.3 : 0
             pip.draw(g, in: CGRect(x: shift, y: s.height * 0.04, width: s.width, height: s.height * 0.94))
+            if trick == .letter { Stationery.envelope(Pen(g), CGRect(x: s.width * 0.56, y: s.height * 0.6, width: s.width * 0.4, height: s.width * 0.28)) }
             if trick == .cookie { Cookie.draw(Pen(g), CGRect(x: s.width * 0.68, y: s.height * 0.56, width: s.width * 0.28, height: s.width * 0.28), part: 1) }
         }
         .overlay(alignment: .topTrailing) {
@@ -127,15 +130,15 @@ struct TricksPage: View {
                 Spacer(minLength: 0)
             }
             .padding(10).frame(minHeight: 124).background(Look.lilac, in: RoundedRectangle(cornerRadius: 16))
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 6), spacing: 6) {
                 ForEach(Trick.allCases) { t in
                     let known = tricks.known.contains(t)
                     Button { picked = t } label: {
                         VStack(spacing: 2) {
-                            TrickPicture(trick: t, known: known).frame(height: 56)
-                            Text(t.title).font(.pip(10, .medium)).foregroundStyle(known ? Look.ink : Look.soft).lineLimit(1).minimumScaleFactor(0.8)
+                            TrickPicture(trick: t, known: known).frame(height: 50)
+                            Text(t.title).font(.pip(10, .medium)).foregroundStyle(known ? Look.ink : Look.soft).lineLimit(1).minimumScaleFactor(0.7)
                         }
-                        .padding(3).background(t == now ? Look.tile : .clear, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+                        .padding(.horizontal, 2).padding(.vertical, 3).background(t == now ? Look.tile : .clear, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityLabel(known ? t.title : "\(t.title), not tried yet").accessibilityAddTraits(t == now ? .isSelected : [])
                 }
@@ -182,6 +185,7 @@ private struct ShowTrick: View {
     var body: some View {
         // Without a place there is no weather to dress for.
         if trick == .weather, store.sky.now == nil { Pill("Set it up", hot: true) { page = .settings } }
+        else if trick == .letter { Pill("Write", hot: true) { page = .letter } } // this one is a page
         else { Pill("Show me", hot: true) { store.tricks.onShow(trick) } }
     }
 }

@@ -58,6 +58,7 @@ To remove it, first right-click its menu bar icon and choose "Remove Claude Help
 - Free time: when nothing works, Pip reads, waters a plant, plays with a yo-yo or dances, and late in the evening it dozes off. After a long session it catches its breath with a towel and a drink.
 - Mute a project: click the small bell next to a session, and Pip ignores everything from that project: no news, no questions, no workouts. Tokens and cookies still count. "Unmute" is at the bottom of the same page.
 - Book of tricks: the little book in the window, or "What Can You Do?" in both menus, lists what Pip can do. Tricks you haven't tried are faded, and "Show me" makes Pip do one. After an update with new tricks, Pip has a present for you. What you have tried stays on this Mac.
+- Letters: "Write a Letter…" in both menus, or "Write me" in Settings. Tell Pip what you love, what you miss or what is broken. Once, after about a week, Pip also asks if it is a good blob.
 - Sticker album: 32 stickers for moments together, like the first boop, a finished session, a first workout, a rainy day or a day off. An empty place tells you how to fill it. They never depend on tokens, none is ever lost, and the album stays on this Mac.
 - Focus timer: right-click the menu bar icon or the desktop pet and choose 15, 25 or 50 minutes. Pip puts on its glasses, the menu bar counts down, and only questions get through. At the end Pip cheers.
 - Updates: unless you switch it off, Blobkin looks for a new version once a day and tells you when there is one. It installs only after your click.
@@ -76,6 +77,8 @@ Blobkin works with files on this Mac. It has no account and no server. It goes o
   - With a typed city: Open-Meteo gets the name you type and then the city's position.
   - The air quality data comes from the Copernicus Atmosphere Monitoring Service (CAMS).
 - **Updates**, once the welcome is over with that switch on, or when you choose "Check for Updates…": Blobkin reads a small list on its website, which GitHub hosts, and downloads a new version from GitHub. The request names Blobkin and its version, and nothing about you.
+
+Letters are never sent by Blobkin. It opens your mail app or a form on GitHub with your words, and you press Send there. When something is broken it can add the versions of Blobkin and macOS and the kind of Mac. You see that first and can switch it off.
 
 Nothing about your sessions ever leaves the Mac.
 
