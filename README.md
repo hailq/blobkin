@@ -6,7 +6,7 @@
 
 **A small Mac friend that works out while your AI works.**
 
-It watches Claude Code and Codex, waves when they need you, and shows your limits as cookies.
+It watches Claude Code and Codex, waves when Claude has a question, cheers when either one is done, and shows your limits as cookies.
 
 [**Download for Mac**](https://github.com/hailq/blobkin/releases/latest) · [Website](https://blobkin.app) · [What it reads](#what-it-reads-and-what-it-doesnt)
 
@@ -18,7 +18,7 @@ Free and open source, for macOS 12 or newer, on Apple silicon and Intel
 
 ## Why Pip
 
-- **You can look away.** Pip waves when a session has a question and cheers when one is done. "Show me" opens that very session in the Claude or Codex app.
+- **You can look away.** Pip waves when a Claude session has a question and cheers when any session is done. "Show me" opens that very session in the Claude or Codex app.
 - **Your limits are cookies.** Ten cookies are your 5-hour limit, a bar is your week, and Pip says when they come back.
 - **It never rewards burning tokens.** Pip gets stronger from long sessions, hats come with the days you spend together, and there are no streaks.
 - **It gets out of the way.** Shake the pointer over Pip and it hops aside. Drag it to the edge of the screen, and it only peeks out.
@@ -35,6 +35,17 @@ Free and open source, for macOS 12 or newer, on Apple silicon and Intel
 It is signed and checked by Apple. Unless you switch it off, Blobkin tells you when there is a new version.
 
 To remove it, first right-click its menu bar icon and choose "Remove Claude Helper…", then delete the app.
+
+## With Codex
+
+There is nothing to set up. Start `codex` in a terminal, run `codex exec`, or use the Codex app, and Pip notices by itself. It reads the session files Codex keeps in `~/.codex/sessions`, and never changes anything in `~/.codex`.
+
+- **Sessions:** Pip works out while Codex works, cheers when it is done, and tells you when a task takes long.
+- **Limits:** ten cookies are your 5-hour limit, a bar is your week. Codex writes both down while it works, so they are its real numbers.
+- **Show me:** opens that very thread in the Codex app. For a session in the terminal, it brings your terminal to the front.
+- **Not yet:** Pip can't see when Codex waits for your approval. It thinks Codex is still working.
+
+You can use Codex alone or together with Claude Code. Codex is violet in Pip's window, Claude is pink.
 
 ## Everything Pip can do
 
